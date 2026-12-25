@@ -226,4 +226,218 @@ check("ten spoken instructions ship with the exercises", () => {
     );
   }
 });
+
+vm.runInContext(
+  fs.readFileSync(path.join(root, "first-year.js"), "utf8"),
+  context,
+);
+const year = vm.runInContext("FirstYear", context);
+check(
+  "first year has four stages with 13 weeks and four distinct prompts per week",
+  () => {
+    assert.equal(year.chapters.length, 4);
+    assert.equal(year.weeks.length, 52);
+    assert.equal(year.total, 208);
+    for (const w of year.weeks) {
+      assert.ok(w.family && w.cue && w.name);
+      assert.equal(w.examples.length, 4);
+      assert.equal(new Set(w.examples).size, 4);
+    }
+  },
+);
+check(
+  "all first-year activities have a playable answer and review at or below the current level",
+  () => {
+    for (let index = 0; index < year.total; index++) {
+      for (let day = 0; day < 12; day++) {
+        const activity = year.plan(index, day);
+        assert.equal(activity.length, 3);
+        assert.ok(activity[0].source < index || index < 4);
+        assert.equal(activity[2].source, index);
+        for (const task of activity) {
+          if (task.kind === "score") {
+            assert.equal(task.hands.length, task.groups.length);
+            assert.ok(index >= 26 * 4);
+            for (const [g, group] of task.groups.entries()) {
+              assert.ok(["left", "right"].includes(task.hands[g]));
+              assert.ok(!group[0].rest && !group.at(-1).rest);
+              for (const item of group) {
+                if (!item.rest)
+                  assert.ok(
+                    Number.isInteger(item.step) &&
+                      item.step >= 0 &&
+                      item.step <= 4,
+                  );
+                assert.ok([0.5, 1, 2, 4].includes(item.beats));
+              }
+              if (task.meter)
+                assert.equal(
+                  group.reduce((n, item) => n + item.beats, 0),
+                  Number(task.meter[0]),
+                );
+            }
+          } else if (task.kind === "orbit") {
+            assert.ok([0, 1, 2, 3, 4].includes(task.world));
+            if (task.world === 3) assert.ok(index >= 48 * 4);
+          } else {
+            assert.ok(task.rounds.length > 0);
+            for (const round of task.rounds) {
+              if (task.kind === "rhythm") {
+                const onsets = data.rhythmOnsets(round.pattern);
+                assert.ok(onsets.length >= 3);
+                assert.ok(
+                  data.assessRhythm(
+                    onsets,
+                    onsets.map((v) => v * 650),
+                  ).matched,
+                );
+              } else {
+                assert.ok(round.notes.every((n) => /^[A-G]#?[345]$/.test(n)));
+                if (round.labels)
+                  assert.equal(round.notes.length, round.labels.length);
+                if (round.beats)
+                  assert.equal(round.notes.length, round.beats.length);
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+);
+check(
+  "each example preview uses the actual pitch, rest and duration of each phrase",
+  () => {
+    for (let index = 0; index < year.total; index++) {
+      const core = year.main(index),
+        demo = year.previewNotes(index);
+      if (core.kind === "score") {
+        for (const [g, bar] of core.groups.entries()) {
+          for (const [n, note] of bar.entries()) {
+            const wanted = note.rest
+              ? undefined
+              : "CDEFG"[note.step] + (core.hands[g] === "left" ? "3" : "4");
+            assert.equal(demo[g][n].note, wanted);
+            assert.equal(demo[g][n].beats, note.beats);
+          }
+        }
+      } else if (core.kind === "foundation") {
+        const phrase = core.rounds[0];
+        for (const [n, note] of phrase.notes.entries()) {
+          assert.equal(demo[0][n].note, note);
+          assert.equal(demo[0][n].beats, phrase.beats?.[n] || 1);
+        }
+      } else {
+        assert.equal(
+          demo[0].map((t) => (t.note ? "1" : "_")).join(""),
+          year.weeks[Math.floor(index / 4)].examples[index % 4],
+        );
+      }
+    }
+  },
+);
+check(
+  "daily variants are stable on reload and a long break never skips work",
+  () => {
+    const state = year.restore();
+    year.rollover(state, 5);
+    const first = year.plan(state.active, state.day);
+    year.mark(state, { index: 0, slot: 0 });
+    assert.equal(year.rollover(state, 5), false);
+    assert.deepEqual(year.plan(state.active, state.day), first);
+    year.rollover(state, 6);
+    assert.equal(state.active, 0);
+    assert.equal(state.marks[0], 1);
+    assert.notDeepEqual(year.plan(0, 6)[1], first[1]);
+    assert.deepEqual(year.plan(0, 6)[2], first[2]);
+    year.mark(state, { index: 0, slot: 2, needsHelp: true });
+    year.mark(state, { index: 0, slot: 2, needsHelp: true });
+    assert.equal(year.firstOpen(state.marks[0]), 1);
+    year.mark(state, { index: 0, slot: 1 });
+    assert.equal(state.active, 0);
+    year.rollover(state, 306);
+    assert.equal(state.active, 1);
+    const redo = year.plan(1, state.day, state.review)[0];
+    assert.equal(redo.retry, true);
+    assert.equal(redo.source, 0);
+    year.mark(state, { ...redo, index: 1, slot: 0 });
+    assert.equal(state.retry, null);
+  },
+);
+check(
+  "each set can be revisited and completion of the book requires all 208 stars",
+  () => {
+    const state = year.restore({
+      active: -1,
+      day: "bad",
+      marks: [15, -1, null, 8.3],
+      retry: 999,
+    });
+    assert.equal(state.active, 0);
+    assert.equal(state.retry, null);
+    assert.ok(state.marks.every((m) => m === 0));
+    year.choose(state, 207, 15);
+    for (const slot of [2, 1, 0]) year.mark(state, { index: 207, slot });
+    assert.equal(year.nextIndex(state), 0);
+    for (let i = 0; i < 207; i++) {
+      year.rollover(state, 16 + i);
+      assert.equal(state.active, i);
+      for (let slot = 0; slot < 3; slot++) year.mark(state, { index: i, slot });
+    }
+    assert.equal(year.nextIndex(state), null);
+    assert.equal(year.firstOpen(state.marks[0]), undefined);
+    year.choose(state, 0, 999);
+    assert.equal(state.marks[0], 7);
+  },
+);
+check(
+  "the next review uses the actual missed phrase after a hand change",
+  () => {
+    const state = year.restore();
+    year.choose(state, 148, 10);
+    year.mark(state, { slot: 2, index: 148, needsHelp: true, missedGroup: 1 });
+    year.choose(state, 149, 12);
+    const restored = year.restore(JSON.parse(JSON.stringify(state)));
+    const warm = year.plan(149, 12, restored.review, restored.reviewGroup)[0];
+    assert.equal(warm.retry, true);
+    assert.deepEqual(warm.groups[0], year.main(148).groups[1]);
+    assert.equal(warm.hands[0], "left");
+  },
+);
+check(
+  "all 52 spoken lessons and three game prompts ship with the first-year book",
+  () => {
+    const ids = year.weeks.map((_, i) => String(i + 1).padStart(2, "0"));
+    for (const name of [...ids, "echo", "rhythm", "warm"]) {
+      assert.ok(
+        fs.statSync(path.join(root, "assets/voice/year-" + name + ".m4a"))
+          .size > 8000,
+      );
+    }
+  },
+);
+check(
+  "four consecutive practice days vary listening within each week and across boundaries",
+  () => {
+    for (let day = 0; day < 60; day++) {
+      const heard = new Set();
+      let previous = null;
+      for (let i = 0; i < year.total; i++) {
+        if (i % 4 === 0) heard.clear();
+        const signature = JSON.stringify(year.plan(i, day + i)[1]);
+        assert.notEqual(
+          signature,
+          previous,
+          "same listening on consecutive days before set " + i,
+        );
+        assert.ok(
+          !heard.has(signature),
+          "repeat in week " + (1 + Math.floor(i / 4)),
+        );
+        heard.add(signature);
+        previous = signature;
+      }
+    }
+  },
+);
 console.log(`${count} learning checks passed.`);
