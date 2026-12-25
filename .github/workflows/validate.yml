@@ -12,7 +12,7 @@ jobs:
           node-version: '22'
       - name: Validate JavaScript
         run: |
-          for script in app.js course-data.js music-data.js lesson-visuals.js piano-input.js piano-adventure.js; do
+          for script in app.js course-data.js music-data.js lesson-visuals.js piano-input.js piano-adventure.js orbit.js; do
             node --check "$script"
           done
       - name: Check learning and signal behavior
@@ -21,5 +21,8 @@ jobs:
           test -f index.html
           test -f style.css
           test -f home-layout.css
+          test -f orbit.css
+          test -f assets/lesson-art/orbit-pilot.webp
+          test -f assets/lesson-art/orbit-sky.svg
           test -f assets/piano/steinway-splendid/README.md
           test "$(find assets/piano/steinway-splendid -name '*.m4a' | wc -l)" -eq 46
