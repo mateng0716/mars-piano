@@ -204,26 +204,39 @@ const PianoAdventureData = (() => {
   function renderHome() {
     const done = profile.days[localDay()] || [];
     q("dayProgress").textContent = storageFailed
-      ? "本次发现未能保存，仍可继续玩"
-      : done.length
-        ? `今天收集了 ${done.length} 个小发现`
-        : "今天的三个小发现";
+      ? "本次未保存"
+      : `完成 ${done.length} / 3`;
+    q("todayCourse").textContent = COURSE_LESSONS[nextReading()].title;
+    q("homeWarmBtn").querySelector("small").textContent =
+      PianoAdventureData.foundations[nextFoundation()].title;
     document.querySelectorAll("[data-daily]").forEach((button) => {
       const complete = done.includes(button.dataset.daily);
       button.classList.toggle("done", complete);
       button.querySelector(".stop-number").textContent = complete
         ? "✓"
-        : { warm: "01", listen: "02", read: "03" }[button.dataset.daily];
+        : { warm: "1", listen: "2", read: "3" }[button.dataset.daily];
     });
     q("courseProgress").textContent = profile.courses.length
-      ? `已探索 ${profile.courses.length}/19 · 打开课程 ↗`
-      : "打开课程 ↗";
-    q("homeStartBtn").innerHTML =
-      (done.length === 3
-        ? "今天真棒，自由弹一会"
+      ? `已探索 ${profile.courses.length} / 19`
+      : "19 节短课";
+    q("homeStartBtn").textContent =
+      done.length === 3
+        ? "今天练完啦 · 自由弹琴"
         : done.length
-          ? "继续今天的探险"
-          : "开启今天的探险") + " <span>↗</span>";
+          ? "继续练习 →"
+          : "开始练习 →";
+  }
+  function nextReading() {
+    const last = profile.lastCourse;
+    if (!profile.courses.includes(last)) return last;
+    const next = COURSE_LESSONS.findIndex(
+      (_, i) => i > last && !profile.courses.includes(i),
+    );
+    if (next >= 0) return next;
+    return Math.max(
+      0,
+      COURSE_LESSONS.findIndex((_, i) => !profile.courses.includes(i)),
+    );
   }
   function nextFoundation() {
     const index = PianoAdventureData.foundations.findIndex(
@@ -267,6 +280,7 @@ const PianoAdventureData = (() => {
         key.removeAttribute("data-finger");
       });
   function clearPlayback() {
+    if (session?.phase === "listening") window.PianoInput?.suspend(180);
     runId++;
     for (const id of playbackTimers) clearTimeout(id);
     playbackTimers = [];
@@ -296,10 +310,12 @@ const PianoAdventureData = (() => {
     };
   }
   function targetPitch() {
+    if (session?.kind === "orbit") return window.PianoOrbit.targetPitch();
     const current = data();
     return current?.notes?.[session.cursor] || current?.notes?.[0] || "C4";
   }
   function refreshHint() {
+    if (session?.kind === "orbit") return window.PianoOrbit.refreshHint();
     clearKeyHint();
     if (!session || !["idle", "responding", "retry"].includes(session.phase))
       return;
@@ -313,8 +329,8 @@ const PianoAdventureData = (() => {
   function mount(kind, index = 0, difficulty = 0) {
     leave();
     leaveGame();
-    clearTimeout(timer);
     stopPlayback();
+    clearTimeout(timer);
     stopSinging();
     if (narrationAudio) {
       narrationAudio.pause();
@@ -345,23 +361,27 @@ const PianoAdventureData = (() => {
       "free-mode",
       "both-hands",
     );
-    document.body.classList.add("lab-mode");
+    document.body.classList.add(kind === "orbit" ? "orbit-mode" : "lab-mode");
     q("courseDrawer").hidden = true;
-    q("adventurePanel").hidden = false;
+    q("adventurePanel").hidden = kind === "orbit";
+    q("orbitPanel").hidden = kind !== "orbit";
     q("gamePanel").hidden = true;
     q("groupCelebration").hidden = true;
     q("gameLeaderboard").hidden = true;
     q("gameResult").hidden = true;
     clearKeyColors();
+    if (kind === "orbit") return;
     q("labParentTip").closest("details").open = false;
     renderPanel();
     requestAnimationFrame(locate);
   }
   function leave() {
+    if (session?.kind === "orbit") window.PianoOrbit.leave();
     clearPlayback();
     clearKeyHint();
     session = null;
-    document.body.classList.remove("lab-mode");
+    document.body.classList.remove("lab-mode", "orbit-mode", "orbit-full");
+    q("orbitPanel").hidden = true;
     q("adventurePanel").hidden = true;
   }
   function introMessage() {
@@ -622,6 +642,8 @@ const PianoAdventureData = (() => {
     renderPanel();
   }
   function noteOn(note, detail = {}) {
+    if (session?.kind === "orbit")
+      return window.PianoOrbit.noteOn(note, detail);
     if (!session || session.phase !== "responding") return;
     const at = Number.isFinite(detail.at) ? detail.at : performance.now();
     if (at - lastAccepted < (session.kind === "rhythm" ? 130 : 90)) return;
@@ -692,6 +714,7 @@ const PianoAdventureData = (() => {
     }
   }
   function pause() {
+    if (session?.kind === "orbit") return window.PianoOrbit.pause();
     if (
       !session ||
       !["listening", "responding", "retry"].includes(session.phase)
@@ -708,8 +731,8 @@ const PianoAdventureData = (() => {
     drawerFocus = document.activeElement;
     leave();
     leaveGame();
-    clearTimeout(timer);
     stopPlayback();
+    clearTimeout(timer);
     stopSinging();
     drawerMode = "foundations";
     q("courseDrawer").classList.remove("piece-picker", "course-picker");
@@ -739,7 +762,7 @@ const PianoAdventureData = (() => {
   q("homeEchoBtn").onclick = q("homeListenBtn").onclick = () => mount("echo");
   q("homeRhythmBtn").onclick = () => mount("rhythm");
   q("homeContinueBtn").onclick = () => {
-    selectCourse(profile.lastCourse);
+    selectCourse(nextReading());
     enterPractice();
   };
   q("homeStartBtn").onclick = () => {
@@ -747,7 +770,7 @@ const PianoAdventureData = (() => {
     if (!done.includes("warm")) mount("foundation", nextFoundation());
     else if (!done.includes("listen")) mount("echo");
     else if (!done.includes("read")) {
-      selectCourse(profile.lastCourse);
+      selectCourse(nextReading());
       enterPractice();
     } else q("homeExploreBtn").click();
   };
@@ -844,8 +867,10 @@ const PianoAdventureData = (() => {
     if (document.hidden) pause();
     else renderHome();
   });
-  window.addEventListener("pagehide", leave);
+  window.addEventListener("pagehide", pause);
   window.PianoAdventure = {
+    openOrbit: () => mount("orbit"),
+    completeListening: () => markDaily("listen"),
     active: () => !!session,
     targetPitch,
     refreshHint,

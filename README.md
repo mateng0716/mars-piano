@@ -2,33 +2,29 @@
 
 为五岁孩子准备的钢琴启蒙音乐房。静态 HTML/CSS/JavaScript，无构建步骤。产品规范见 [PRODUCT.md](PRODUCT.md)，课程与陪练设计见 [LEARNING_DESIGN.md](LEARNING_DESIGN.md)。
 
-2026-11-14《永远同在》C 调入门版已上线，版本 `always-with-me-20261114-1`（发布目录 `03d10a143f7c`）；正式站点：[piano.gotomars.me](https://piano.gotomars.me/)。上一版 `ee893a9f96b4` 保留用于回退。
-
-新增《永远同在》入门版。从「弹一首喜欢的」进入：C 大调白键、右手单音旋律、左手每小节一个长音，含弱起与开头四小节，默认 80 BPM 慢速试听。
+2026-12-25，「星球音乐会」已在[正式站点](https://piano.gotomars.me/)上线。版本 `orbit-20261225-1`，发布目录 `0fd23e37c04c`。上一版 `03d10a143f7c` 保留用于回退。
 
 ## 本地预览
 
 ```bash
-python3 -m http.server 4187 --bind 127.0.0.1
+python3 deployment/serve.py --bind 127.0.0.1 --port 4187 --directory .
 ```
 
 访问 [本机预览](http://127.0.0.1:4187)。手机或 iPad 连接电脑局域网的普通 HTTP 地址不满足麦克风安全上下文要求；使用正式 HTTPS 站点或受信任的 HTTPS 预览进行真实设备验收。
 
-## 视觉方向
+## 星球音乐会
 
-按最新反馈与 CC’s English 对齐：明亮蓝色背景、奶白内容卡、黄色主按钮、同源 Nunito 圆润字体和 Mars／阿奇的 3D 卡通场景。新图标保留 M 琴键形状，改为亮蓝色。移除按钮和音符卡的厚底投影；首页与练习的立体感由真正生成的圆润音乐物件表现，交互琴键的结构和比例保留。
+首次试玩可直接点「创作星」，任选四格，也可以弹四个音。点「听作品」，再点「开音乐会」，听小猫米粒用高八度接奏。点「回到画布」可以改其中一颗音。更多亲子玩法见[学习设计](LEARNING_DESIGN.md)。
 
-素材源与浏览器衍生文件见 `assets/lesson-art/BLUE_ART.md`。英语项目仅作只读视觉参考，未改动其源码、内容或发布状态。
+首页保留六个学习入口和三项今日练习。五颗星球均可自由进入，前四颗各有三题，提供语音、重听和提示。遇到难题时保留原题，家长面板给出对应的真琴练习。「今日练习」按当天进度继续，读谱优先接续未完成的课。
 
-## 首页一屏
-
-首页使用 `home-layout.css`，按视口宽高重排：横屏为主插画、今日路线与下方六入口；竖屏为两列三行入口。首页无纵向滚动，保留全部学习入口，原课程抽屉仍可滚动。较短屏幕使用紧凑排版与精简说明，不裁掉按钮。入口和 `version.json` 当前已发布版本为 `always-with-me-20261114-1`。
+`home-layout.css` 负责首页，`orbit.js` 和 `orbit.css` 负责星球。米粒与星空使用 `assets/lesson-art/orbit-pilot.webp` 和 `orbit-sky.svg`，十条读题语音在 `assets/voice/orbit-*.m4a`。原有模块素材见 [BLUE_ART.md](assets/lesson-art/BLUE_ART.md)。
 
 ## 学习内容
 
 - 初遇钢琴：参考巴斯蒂安幼儿启蒙顺序的六个原创小发现，先黑键、高低音与左右手，再到长短音和白键乐句。
 - 乐理探险：保留 19 节短课，基础先行，后段明确作为拓展；点课直接进入。
-- 弹一首喜欢的：六首简易教学节选，新增《千与千寻》主题曲《永远同在》入门白键版；左/右/双手谱，只按音高顺序推进，可试听全部练习小节。
+- 曲子识谱：六首简易教学节选，新增《千与千寻》主题曲《永远同在》入门白键版；左/右/双手谱，只按音高顺序推进，可试听全部练习小节。
 - 旋律回声：先听再弹，每次两到四颗音，可重听与请求提示。
 - 节奏小火车：任意琴键回应原创节奏，感受等拍、长短与休止；不按固定速度倒计时判错。
 - 弹音探险：一分钟识谱游戏，局部颜色、礼花和音效反馈，本机记录。
@@ -47,11 +43,12 @@ python3 -m http.server 4187 --bind 127.0.0.1
 node --check app.js
 node --check piano-input.js
 node --check piano-adventure.js
+node --check orbit.js
 node scripts/check_learning.js
 ```
 
 其余 `course-data.js`、`music-data.js`、`lesson-visuals.js` 同样运行语法检查；交互使用 headless WebKit/Chromium，覆盖 1194×834、768×1024、390×844。真实 iPad 触控、真琴 USB/MIDI 与麦克风、亲子听感须单独验收。
 
-`index.html` 依次加载现有三个数据/绘图脚本、`app.js`、`piano-input.js`、`piano-adventure.js`。`version.json` 与入口版本常量同步，主页 ↻ 可刷新；已有主屏幕入口保持 `/`。图标换新是否立即反映由 iPadOS 决定。
+`index.html` 依次加载现有三个数据/绘图脚本、`app.js`、`piano-input.js`、`piano-adventure.js`、`orbit.js`。`version.json` 与入口版本常量同步，主页 ↻ 可刷新；已有主屏幕入口保持 `/`。图标换新是否立即反映由 iPadOS 决定。
 
-发布、源码同步和回退按 [deployment/README.md](deployment/README.md) 执行。本次发布保留上一版 `a0c6416a5229` 作为回退。修改前快照与 QA 证据在忽略目录 `.local/fancy-20261113/`，未清除任何原学习记录。
+发布、源码同步和回退按 [deployment/README.md](deployment/README.md) 执行。本地及公网验证记录分别位于忽略目录 `.local/orbit-20261225/` 和 `.local/publish-orbit-20261225/`。
