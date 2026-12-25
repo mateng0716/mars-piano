@@ -53,7 +53,7 @@ trap rollback ERR
 
 install -d -m 0755 "$staging"
 tar --no-same-owner -xzf "$archive" -C "$staging"
-for required in index.html style.css home-layout.css app.js course-data.js music-data.js lesson-visuals.js piano-input.js piano-adventure.js orbit.js orbit.css assets/lesson-art/orbit-pilot.webp assets/lesson-art/orbit-sky.svg assets/piano/steinway-splendid/C4.m4a; do
+for required in index.html style.css home-layout.css app.js course-data.js music-data.js lesson-visuals.js piano-input.js piano-adventure.js orbit.js orbit.css first-year.js first-year.css assets/lesson-art/blue-studio-hero.webp assets/lesson-art/orbit-pilot.webp assets/lesson-art/orbit-sky.svg assets/piano/steinway-splendid/C4.m4a; do
   test -f "$staging/$required"
 done
 chown -R root:root "$staging"
@@ -91,6 +91,8 @@ curl --fail --silent --show-error --max-time 10 -o /dev/null http://127.0.0.1:19
 curl --fail --silent --show-error --max-time 10 -o /dev/null http://127.0.0.1:19080/home-layout.css
 curl --fail --silent --show-error --max-time 10 -o /dev/null http://127.0.0.1:19080/orbit.js
 curl --fail --silent --show-error --max-time 10 -o /dev/null http://127.0.0.1:19080/orbit.css
+curl --fail --silent --show-error --max-time 10 -o /dev/null http://127.0.0.1:19080/first-year.js
+grep -q 'first-year.js' "$release/index.html"
 grep -q 'orbit.js' "$release/index.html"
 grep -q 'piano-input.js' "$release/index.html"
 grep -q 'piano-adventure.js' "$release/index.html"
