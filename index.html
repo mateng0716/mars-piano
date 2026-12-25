@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-title" content="钢琴探险" />
     <meta
       name="description"
-      content="和小猫米粒一起探索五颗乐理星球，听音、认谱、拼节奏，画出自己的小乐句。"
+      content="和 Mars 一起学弹琴。第一年从听音和摸琴键开始，逐步读谱、弹小乐句，在五颗星球上探索乐理。"
     />
     <link
       rel="icon"
@@ -26,7 +26,7 @@
     />
     <link rel="manifest" href="manifest.webmanifest" />
     <script>
-      window.PIANO_RELEASE = "orbit-20261225-1";
+      window.PIANO_RELEASE = "year-one-20261225-1";
       window.pianoRefreshToken =
         new URLSearchParams(location.search).get("refresh") || "";
       window.pianoAssetUrl = (path) => {
@@ -35,7 +35,12 @@
           url.searchParams.set("refresh", window.pianoRefreshToken);
         return url.href;
       };
-      for (const source of ["style.css", "home-layout.css", "orbit.css"]) {
+      for (const source of [
+        "style.css",
+        "home-layout.css",
+        "orbit.css",
+        "first-year.css",
+      ]) {
         const sheet = document.createElement("link");
         sheet.rel = "stylesheet";
         sheet.href = pianoAssetUrl(source + "?v=" + PIANO_RELEASE);
@@ -92,7 +97,7 @@
                 <span id="orbitCount" aria-live="polite">★ 0 / 5</span>
               </div>
               <h1>星球<span>音乐会</span></h1>
-              <p id="orbitInvitation">和米粒一起，弹亮五颗星球！</p>
+              <p id="orbitInvitation">和 Mars 一起，弹亮五颗星球！</p>
               <div class="home-actions">
                 <button id="orbitStart" class="home-primary" type="button">
                   <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -114,11 +119,11 @@
             </div>
             <div class="hero-piano-scene">
               <img
-                src="assets/lesson-art/orbit-pilot.webp"
-                alt="小猫米粒开着钢琴飞船"
+                src="assets/lesson-art/blue-studio-hero.webp"
+                alt="Mars 坐在蓝色钢琴前，阿奇在旁边听他弹琴"
                 fetchpriority="high"
-                width="1402"
-                height="1122"
+                width="1100"
+                height="733"
               />
             </div>
             <div class="orbit-map" role="group" aria-label="选择一颗星球">
@@ -146,6 +151,20 @@
               <h2>今日练习</h2>
               <span id="dayProgress" aria-live="polite"></span>
             </div>
+            <button id="yearOpen" type="button" aria-haspopup="dialog">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
+              </svg>
+              <span>第一年课程</span><span id="yearPosition"></span
+              ><span aria-hidden="true">›</span>
+            </button>
             <div class="today-stops">
               <button id="homeWarmBtn" type="button" data-daily="warm">
                 <span class="stop-number">1</span>
@@ -160,8 +179,7 @@
               <button id="homeContinueBtn" type="button" data-daily="read">
                 <span class="stop-number">3</span>
                 <span
-                  ><b>读谱练习</b
-                  ><small id="todayCourse">认识高音谱号</small></span
+                  ><b>弹一句</b><small id="todayCourse">两颗黑键</small></span
                 >
                 <i>3 分钟</i>
               </button>
@@ -266,6 +284,30 @@
                   <span id="labBadge" class="section-eyebrow"></span>
                   <h2 id="labTitle"></h2>
                 </div>
+                <button
+                  type="button"
+                  class="year-voice"
+                  id="yearLabVoice"
+                  aria-label="听中文提示"
+                  aria-pressed="false"
+                  hidden
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  >
+                    <path
+                      fill="currentColor"
+                      stroke="none"
+                      d="M3 8H7L12 4Q14 3 14 5v14q0 2-2 1l-5-4H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"
+                    />
+                    <path d="M17 9q3 3 0 6M20 6q5 6 0 12" />
+                  </svg>
+                </button>
                 <div
                   id="labProgress"
                   class="lab-progress"
@@ -391,8 +433,32 @@
                   ><span>双手</span>
                 </button>
               </div>
-              <span id="feedback" role="status"></span
-              ><button
+              <span id="feedback" role="status"></span>
+              <button
+                type="button"
+                class="year-voice"
+                id="yearStaffVoice"
+                aria-label="听中文提示"
+                aria-pressed="false"
+                hidden
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <path
+                    fill="currentColor"
+                    stroke="none"
+                    d="M3 8H7L12 4Q14 3 14 5v14q0 2-2 1l-5-4H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"
+                  />
+                  <path d="M17 9q3 3 0 6M20 6q5 6 0 12" />
+                </svg>
+              </button>
+              <button
                 id="playBtn"
                 class="hear"
                 type="button"
@@ -534,6 +600,48 @@
       </div>
       <div id="lessonList" class="course-list"></div>
     </aside>
+    <dialog id="yearDialog" aria-labelledby="yearTitle">
+      <div class="year-top">
+        <div>
+          <h2 id="yearTitle">学琴第一年</h2>
+          <p id="yearSummary"></p>
+        </div>
+        <button type="button" id="yearCurrent">回到本周</button>
+        <button
+          type="button"
+          data-close-dialog="yearDialog"
+          aria-label="关闭第一年课程"
+        >
+          ×
+        </button>
+      </div>
+      <div id="yearChapters" role="group" aria-label="选择学习阶段"></div>
+      <div class="year-body">
+        <div id="yearWeeks" role="group" aria-label="选择学习周"></div>
+        <div class="year-detail">
+          <div class="year-goal" aria-live="polite">
+            <div>
+              <small id="weekNumber"></small>
+              <h3 id="weekName"></h3>
+              <p id="weekCue"></p>
+            </div>
+            <div id="yearPicture" aria-hidden="true">
+              <span class="module-art"></span>
+            </div>
+          </div>
+          <div class="year-options">
+            <strong>本周四次练习</strong><span>每次约 5–8 分钟</span>
+          </div>
+          <div id="yearSets" role="group" aria-label="选择本周练习"></div>
+          <button id="yearDemo" type="button" aria-label="试听这次的小练习">
+            <span id="yearPlayIcon" aria-hidden="true">▶</span>
+            <span id="yearSample"></span>
+          </button>
+          <p id="weekFamily"></p>
+          <button type="button" id="yearChoose"></button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="inputDialog" class="studio-dialog" aria-labelledby="inputTitle">
       <div class="dialog-head">
         <div>
@@ -626,12 +734,21 @@
         </button>
       </div>
       <p class="dialog-intro">
-        五岁的练琴目标：今天还愿意坐下来，明天还想再弹一点。
+        5 岁半，先让孩子愿意坐下来听一听，明天还想再弹一点。
+      </p>
+      <h3 id="parentWeek"></h3>
+      <p id="parentGoal"></p>
+      <p id="parentReview" hidden></p>
+      <button type="button" id="parentYear" aria-haspopup="dialog">
+        查看第一年课程，调整起点 ›
+      </button>
+      <p>
+        每个主题建议练四次。完成一组，明天接着走。没练完的项目会留着，休息几天也不会跳级。可以随时选周、重练，进度只保存在这台设备上。
       </p>
       <div class="parent-routine">
-        <span>01 <b>摸一摸</b><small>1 分钟找黑键、听高低</small></span
-        ><span>02 <b>听一听</b><small>2 分钟回声或节奏</small></span
-        ><span>03 <b>弹一句</b><small>3 分钟读谱或小曲</small></span>
+        <span>01 <b>摸一摸</b><small>1 分钟回顾旧本领</small></span
+        ><span>02 <b>听一听</b><small>2 分钟听音或闯关</small></span
+        ><span>03 <b>弹一句</b><small>3 分钟练本周主题</small></span>
       </div>
       <h3>星球音乐会</h3>
       <p id="orbitFamily"></p>
@@ -649,7 +766,8 @@
       </p>
       <h3>教材怎么参考</h3>
       <p>
-        新增“初遇钢琴”参考巴斯蒂安幼儿启蒙的顺序：黑键分组、声音高低、左右手、基本节奏，再到白键短句与五线谱。与乐理、技巧、听觉和表达交替学习。这里的小游戏和乐句均为原创练习，可配合家里的正版教材；不是巴斯蒂安官方课程。
+        第一年参考巴斯蒂安和菲伯幼儿启蒙的次序，先摸琴键、模仿和拍手，再读五线谱上的级进和跳进。52
+        周的安排和练习由本站编写，可配合家里的教材。
       </p>
       <div class="source-links">
         <a
@@ -662,10 +780,15 @@
           target="_blank"
           rel="noopener"
           >幼儿理论与技巧目录 ↗</a
+        ><a
+          href="https://pianoadventures.com/piano-books/my-first-piano-adventure/c-books/"
+          target="_blank"
+          rel="noopener"
+          >Faber · 幼儿读谱顺序 ↗</a
         >
       </div>
       <p class="parent-footnote">
-        “已探索”只表示完成了一次活动，不代表掌握或考级水平。学习发现只保存在当前设备。麦克风仅辅助单音和起音，不评价手型、力度或双手和弦。
+        星星和“已探索”表示完成了活动。学习发现只保存在当前设备。麦克风仅辅助单音和起音，不评价手型、力度或双手和弦。
       </p>
     </dialog>
     <script>
@@ -679,6 +802,7 @@
         "lesson-visuals.js",
         "app.js",
         "piano-input.js",
+        "first-year.js",
         "piano-adventure.js",
         "orbit.js",
       ]) {

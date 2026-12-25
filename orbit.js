@@ -243,7 +243,7 @@ const OrbitMusic = (() => {
           : "五颗星都亮了，再写一段旋律吧！"
         : record.stars.length || record.rounds.some(Boolean)
           ? `下一站 · ${worlds[recommended()].name}`
-          : "和米粒一起，弹亮五颗星球！";
+          : "和 Mars 一起，弹亮五颗星球！";
     const review = [
       "在真琴上弹两颗音，请孩子背过身，用手势告诉你第二颗变高、变低还是一样高。",
       "在白键上换个起点，让孩子先走到旁边一颗，再跳过一颗。一起说说哪次跳得远。",
@@ -366,17 +366,20 @@ const OrbitMusic = (() => {
   }
   function leave() {
     stop();
-    document.querySelectorAll(".orbit-spark").forEach((spark) => spark.remove());
+    document
+      .querySelectorAll(".orbit-spark")
+      .forEach((spark) => spark.remove());
     clearKeyColors();
     q("keyboard")
       .querySelectorAll(".orbit-source, .orbit-range")
       .forEach((key) => key.classList.remove("orbit-source", "orbit-range"));
     game = null;
   }
-  function openWorld(world) {
+  function openWorld(world, card = null) {
     window.PianoAdventure.openOrbit();
     record.last = world;
     game = {
+      card,
       world,
       round: record.rounds[world],
       hint: false,
@@ -393,6 +396,7 @@ const OrbitMusic = (() => {
       worlds[world].name + " · " + worlds[world].title;
     save();
     render();
+    q("orbitBack").textContent = card ? "今日练习" : "星球地图";
     q("orbitBack").focus({ preventScroll: true });
     if (world === 0) play("listen");
     if (!document.body.classList.contains("orbit-full"))
@@ -508,6 +512,7 @@ const OrbitMusic = (() => {
       game.heard = true;
       if (world === 4) {
         game.lastMode = mode;
+        if (game.card) window.PianoYear.finish(game.card);
         if (!record.stars.includes(4)) {
           award();
           return;
@@ -522,7 +527,8 @@ const OrbitMusic = (() => {
     if (!record.stars.includes(world)) record.stars.push(world);
     record.rounds[world] = 0;
     record.variants[world] = (record.variants[world] + 1) % 3;
-    if (world === 0) window.PianoAdventure.completeListening();
+    if (game.card) window.PianoYear.finish(game.card);
+    else if (world === 0) window.PianoAdventure.completeListening();
     save();
     render();
     celebrate(q("orbitIcon"));
@@ -855,9 +861,19 @@ const OrbitMusic = (() => {
       `<button type="button" class="${primary ? "primary" : "secondary"}" data-action="${name}" ${disabled ? "disabled" : ""}>${label}</button>`;
     if (playing) return button("stop", "■  停止");
     if (game.concert)
-      return button("edit", "回到画布") + button("concert", "再演一次", true);
+      return (
+        button("edit", "回到画布") +
+        (game.card?.credited
+          ? button("continue", window.PianoYear.nextLabel(), true)
+          : button("concert", "再演一次", true))
+      );
     if (world === 4) {
       const ready = completeSong();
+      if (game.card?.credited && ready && game.lastMode)
+        return (
+          button("edit-more", "再改改") +
+          button("continue", window.PianoYear.nextLabel(), true)
+        );
       const optional = ready
         ? button("reverse", "倒着弹") + button("octave", "高八度")
         : "";
@@ -884,6 +900,11 @@ const OrbitMusic = (() => {
         replay +
         (world === 3 ? button("together", "一起听") : "") +
         button("next", "下一题 →", true)
+      );
+    if (game.card)
+      return (
+        button("again", "再玩一次") +
+        button("continue", window.PianoYear.nextLabel(), true)
       );
     const next = worlds[recommended()].name;
     return (
@@ -939,7 +960,12 @@ const OrbitMusic = (() => {
     board.innerHTML = game.concert
       ? concert()
       : `<h3><span>${heading}</span>${show}</h3>` + visuals[world]();
-    q("orbitMessage").textContent = guide();
+    q("orbitMessage").textContent =
+      game.card?.credited && !playing && won
+        ? window.PianoYear.result()
+        : guide();
+    if (world === 4 && game.card?.credited)
+      q("orbitBack").textContent = "回首页";
     q("orbitActions").innerHTML = actions();
     refreshHint();
     if (previous)
@@ -964,6 +990,11 @@ const OrbitMusic = (() => {
     }
     if (["listen", "reverse", "octave", "concert", "together"].includes(action))
       return play(action);
+    if (action === "edit-more") {
+      game.lastMode = null;
+      render();
+      return;
+    }
     if (action === "edit") {
       game.concert = false;
       document.body.classList.remove("orbit-full");
@@ -978,9 +1009,10 @@ const OrbitMusic = (() => {
       render();
       if (!document.body.classList.contains("orbit-full")) locate();
     }
+    if (action === "continue") return window.PianoYear.next();
     if (action === "next")
-      return openWorld(game.round < 2 ? game.world : recommended());
-    if (action === "again") return openWorld(game.world);
+      return openWorld(game.round < 2 ? game.world : recommended(), game.card);
+    if (action === "again") return openWorld(game.world, game.card);
     if (action === "lesson") {
       const idx = worlds[game.world].lesson;
       selectCourse(idx);
@@ -1034,6 +1066,8 @@ const OrbitMusic = (() => {
       requestAnimationFrame(locate);
   });
   window.PianoOrbit = {
+    openWorld,
+    rhythmGlyph,
     noteOn,
     targetPitch,
     refreshHint,

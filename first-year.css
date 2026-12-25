@@ -1,0 +1,911 @@
+/* The child's three actions stay on the home screen. The full book opens on demand. */
+.hero-piano-scene img {
+  padding: 0 5% 0 0;
+  object-position: 50% 55%;
+}
+.today-path {
+  gap: clamp(7px, 1.2dvh, 15px);
+}
+#yearOpen,
+#parentYear,
+#yearCurrent {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  border-radius: 13px;
+  padding: 7px 12px;
+  color: #215cae;
+  font-size: clamp(12px, 1.1vw, 16px);
+  font-weight: 850;
+  white-space: nowrap;
+  background: #eef5ff;
+}
+#yearOpen {
+  justify-content: center;
+}
+#yearOpen svg {
+  width: 1.4em;
+}
+#yearOpen span:last-child {
+  font: 700 20px/1 sans-serif;
+}
+#yearPosition {
+  font-weight: 700;
+  color: #426ba1;
+  font-size: 0.95em;
+  margin-left: auto;
+}
+#parentYear {
+  margin-top: 10px;
+}
+#homeStartBtn {
+  background: #2266dc;
+  color: white;
+}
+.today-stops small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.today-stops button > span:nth-child(2) {
+  min-width: 0;
+}
+.today-stops button > i {
+  flex: none;
+}
+.today-stops button.done small {
+  color: #367967;
+}
+#dayProgress {
+  white-space: nowrap;
+}
+#yearDialog {
+  color: #193d70;
+  width: min(900px, 94vw);
+  max-width: none;
+  height: min(705px, 94dvh);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 30px;
+  background: #fff;
+  box-shadow: 0 20px 85px #0b275032;
+  --pads: clamp(18px, 2.6vw, 32px);
+}
+#yearDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#yearDialog::backdrop {
+  background: #112d5d85;
+  backdrop-filter: blur(6px);
+}
+#yearDialog :is(h2, h3, p) {
+  margin: 0;
+}
+#yearDialog button:focus-visible {
+  outline-offset: -3px;
+}
+.year-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px var(--pads) 18px;
+}
+.year-top > div {
+  margin-right: auto;
+}
+.year-top h2 {
+  font-size: clamp(24px, 2.5vw, 32px);
+  font-weight: 950;
+  line-height: 1.3;
+}
+.year-top p {
+  font-size: 14px;
+  font-weight: 700;
+  color: #4c7099;
+  padding-top: 5px;
+}
+#yearCurrent {
+  font-size: 14px;
+  padding-inline: 17px;
+}
+.year-top button:last-child {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  background: #f0f5fc;
+  border-radius: 50%;
+  font: 26px/1 sans-serif;
+  color: #486894;
+}
+#yearChapters {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  padding: 0 var(--pads) 18px;
+}
+#yearChapters button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #f3f7fe;
+  color: #3b5c86;
+  padding: 12px 10px;
+  text-align: left;
+  border-radius: 18px;
+  white-space: nowrap;
+}
+#yearChapters button > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 950;
+  background: #dfebfc;
+  color: #2563b2;
+}
+#yearChapters b {
+  font-size: 17px;
+  font-weight: 900;
+}
+#yearChapters small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 650;
+}
+#yearChapters [aria-pressed="true"] {
+  background: linear-gradient(110deg, #2356bd, #3477ec);
+  color: white;
+}
+#yearChapters [aria-pressed="true"] > span {
+  background: #ffdc68;
+  color: #244579;
+}
+.year-body {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 33% minmax(0, 1fr);
+  border-top: 1px solid #e4eef9;
+}
+#yearWeeks {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #f7faff;
+  padding: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #b6cbe5 transparent;
+}
+#yearWeeks button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 13px;
+  min-height: 49px;
+  text-align: left;
+  width: 100%;
+  border-radius: 13px;
+  background: none;
+  white-space: nowrap;
+}
+#yearWeeks span {
+  font-weight: 900;
+  color: #6a87a9;
+  font-size: 14px;
+}
+#yearWeeks b {
+  font-size: 15px;
+  font-weight: 800;
+}
+#yearWeeks i {
+  color: #a26214;
+  font-size: 12px;
+  font-weight: 850;
+  font-style: normal;
+  margin-left: auto;
+}
+#yearWeeks [aria-pressed="true"] {
+  background: #e0eeff;
+  color: #125bc0;
+}
+#yearWeeks [aria-pressed="true"] span {
+  color: #1963c6;
+}
+.year-detail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 12px;
+  overflow-y: auto;
+  min-width: 0;
+  padding: 20px var(--pads);
+}
+.year-goal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.year-goal small {
+  color: #366cca;
+  font-weight: 900;
+  font-size: 14px;
+}
+.year-goal h3 {
+  font-size: clamp(23px, 2.3vw, 30px);
+  font-weight: 950;
+  line-height: 1.35;
+  padding: 4px 0;
+}
+.year-goal p,
+#weekFamily {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #42658c;
+  font-weight: 600;
+}
+#yearPicture .module-art {
+  display: block;
+  width: clamp(100px, 11vw, 142px);
+  height: auto;
+}
+.year-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 2px;
+}
+.year-options strong {
+  font-weight: 900;
+  font-size: 17px;
+}
+.year-options span {
+  font-size: 13px;
+  color: #597596;
+}
+#yearSets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#yearSets button {
+  padding: 10px 0;
+  position: relative;
+  background: white;
+  border: 2px solid #e5edf8;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#yearSets span {
+  font-size: 13px;
+  font-weight: 850;
+  color: #49719e;
+}
+#yearSets b {
+  font-size: 15px;
+  font-weight: 900;
+}
+#yearSets small {
+  color: #42648b;
+  font-size: 13px;
+}
+#yearSets i:not(:empty) {
+  position: absolute;
+  right: 0;
+  top: -10px;
+  background: #fff1ab;
+  border-radius: 8px;
+  padding: 1px 4px;
+  color: #955400;
+  font-size: 12px;
+  font-weight: 900;
+  font-style: normal;
+}
+#yearSets [aria-pressed="true"] {
+  border-color: #377ced;
+  color: #155cc8;
+  background: #edf5ff;
+}
+#weekFamily {
+  background: #fff7e5;
+  border-radius: 16px;
+  padding: 12px 16px;
+  color: #765530;
+}
+#weekFamily::before {
+  content: "陪练提示";
+  font-weight: 900;
+  margin-right: 10px;
+  color: #9e570b;
+}
+#yearChoose {
+  min-height: 52px;
+  border-radius: 16px;
+  background: #2668da;
+  color: white;
+  font-size: 18px;
+  font-weight: 900;
+}
+.year-lab .lab-top #labBadge {
+  color: #2d68a6;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.year-lab .sound-orb small {
+  white-space: nowrap;
+  font-size: clamp(11px, 1.2vw, 16px);
+}
+.year-lab .echo-orbs {
+  gap: clamp(4px, 3vw, 35px);
+}
+.year-score .score-hands {
+  display: none;
+}
+.year-score #lessonBadge {
+  color: #285d95;
+  font-size: clamp(12px, 1.3vw, 18px);
+}
+@media (hover: hover) {
+  #yearOpen:hover,
+  #yearWeeks button:hover,
+  #parentYear:hover,
+  #yearCurrent:hover {
+    background: #e1edff;
+  }
+  #yearChoose:hover,
+  #homeStartBtn:hover {
+    background: #1757c0;
+  }
+  #yearSets button:hover {
+    border-color: #8ab6fa;
+  }
+}
+@media (orientation: portrait), (max-width: 760px) and (min-height: 600px) {
+  .today-path {
+    grid-template-columns: auto 1fr auto;
+    gap: 3px 12px;
+  }
+  #yearOpen {
+    justify-self: center;
+    min-height: 39px;
+    padding: 4px 12px;
+    font-size: 14px;
+  }
+  #homeStartBtn {
+    grid-column: 3;
+  }
+}
+@media (max-width: 900px) {
+  #yearChapters button {
+    gap: 7px;
+  }
+  #yearChapters button > span {
+    width: 25px;
+  }
+  #yearChapters small {
+    font-size: 11px;
+  }
+  #yearWeeks button {
+    padding: 0 8px;
+    gap: 8px;
+  }
+  #yearWeeks b {
+    font-size: 14px;
+  }
+  #yearSets b {
+    font-size: 13px;
+  }
+  #yearSets small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 700px), (max-height: 599px) and (orientation: landscape) {
+  #yearDialog {
+    --pads: 16px;
+    border-radius: 23px;
+    height: auto;
+    max-height: 94dvh;
+    overflow-y: auto;
+  }
+  #yearDialog[open],
+  .year-body {
+    display: block;
+  }
+  .year-top {
+    padding: 14px var(--pads);
+    gap: 6px;
+  }
+  .year-top h2 {
+    font-size: 21px;
+  }
+  .year-top p {
+    font-size: 11px;
+  }
+  .year-top button:last-child {
+    width: 38px;
+    min-height: 38px;
+    flex: none;
+  }
+  #yearCurrent {
+    padding: 5px 9px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+  #yearChapters {
+    gap: 5px;
+    padding-bottom: 12px;
+  }
+  #yearChapters button {
+    gap: 3px;
+    padding: 9px 0;
+    justify-content: center;
+    border-radius: 12px;
+  }
+  #yearChapters button > span {
+    width: 17px;
+    font-size: 11px;
+  }
+  #yearChapters small {
+    display: none;
+  }
+  #yearChapters b {
+    font-size: 13px;
+  }
+  #yearWeeks {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 8px var(--pads);
+    scrollbar-width: none;
+  }
+  #yearWeeks button {
+    width: auto;
+    flex: none;
+    padding: 0 12px;
+    gap: 6px;
+    min-height: 42px;
+  }
+  #yearWeeks button span,
+  #yearWeeks button b {
+    font-size: 13px;
+  }
+  .year-detail {
+    padding: 14px var(--pads) 16px;
+    gap: 12px;
+    overflow: visible;
+  }
+  #yearPicture .module-art {
+    width: 75px;
+  }
+  .year-goal {
+    gap: 6px;
+  }
+  .year-goal h3 {
+    font-size: 22px;
+  }
+  .year-goal p,
+  #weekFamily,
+  .year-goal small {
+    font-size: 13px;
+  }
+  .year-options strong {
+    font-size: 15px;
+  }
+  .year-options span {
+    font-size: 12px;
+  }
+  #yearSets {
+    gap: 4px;
+  }
+  #yearSets button {
+    gap: 4px;
+    border-radius: 11px;
+    padding: 9px 0;
+  }
+  #yearSets b {
+    font-size: min(3.2vw, 14px);
+  }
+  #yearSets span,
+  #yearSets small {
+    font-size: 11px;
+  }
+  #weekFamily {
+    padding: 10px 12px;
+  }
+  #yearChoose {
+    min-height: 46px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 550px) {
+  .today-path {
+    gap: 3px 4px;
+  }
+  #yearOpen {
+    padding: 2px 6px;
+    gap: 4px;
+    font-size: 11px;
+    min-height: 36px;
+    border-radius: 11px;
+  }
+  #yearOpen svg,
+  #yearOpen span:nth-child(2) {
+    display: none;
+  }
+  #yearPosition {
+    font-size: 11px;
+  }
+  .today-heading {
+    gap: 5px;
+  }
+  #dayProgress {
+    font-size: 10px;
+  }
+  #homeStartBtn {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .hero-piano-scene img {
+    padding-right: 1%;
+  }
+  .year-lab .lab-top #labBadge {
+    font-size: 11px;
+  }
+  .year-lab .echo-orbs {
+    gap: 4px;
+  }
+  .year-lab .sound-orb small {
+    font-size: 10px;
+  }
+  .year-score #lessonBadge {
+    font-size: 11px;
+  }
+}
+@media (max-height: 599px) and (orientation: landscape) {
+  .today-path {
+    gap: 2px;
+    padding: 6px 10px;
+  }
+  #yearOpen {
+    min-height: 29px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  #yearOpen svg {
+    display: none;
+  }
+  .today-heading h2 {
+    font-size: 13px;
+  }
+  #dayProgress {
+    font-size: 10px;
+  }
+  .today-stops b {
+    font-size: 11px;
+  }
+  #homeStartBtn {
+    min-height: 30px;
+  }
+  .year-lab .lab-top #labBadge {
+    display: none;
+  }
+  .year-lab .lab-message {
+    margin: 0;
+    min-height: 0;
+  }
+  .year-lab .lab-done .big-star,
+  .year-lab .foundation-caption {
+    display: none;
+  }
+}
+#yearDemo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 15px;
+  white-space: nowrap;
+  padding: 8px 12px;
+  background: #eef6ff;
+  color: #24529b;
+  font-size: 15px;
+  font-weight: 850;
+  min-height: 48px;
+}
+#yearPlayIcon,
+.year-voice {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  background: #266ae1;
+  color: #fff;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 13px;
+}
+#yearPlayIcon {
+  font-family: system-ui, sans-serif;
+}
+#yearDemo[aria-pressed="true"] #yearPlayIcon,
+.year-voice[aria-pressed="true"] {
+  background: #123e94;
+  color: #ffdb66;
+}
+#yearSample {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  justify-content: center;
+}
+#yearSample span {
+  color: #31598a;
+  padding: 4px 0;
+  border-radius: 10px;
+  text-align: center;
+  flex: 1;
+  max-width: 74px;
+  background: #fff;
+}
+#yearSample span.sounding {
+  background: #ffd968;
+  color: #14375f;
+}
+.year-voice {
+  width: 44px;
+  height: 44px;
+  background: #e4efff;
+  color: #2259a3;
+}
+.year-voice svg {
+  width: 23px;
+  height: 23px;
+}
+.year-lab .lab-progress {
+  margin-left: auto;
+}
+.year-lab .lab-top {
+  justify-content: flex-start;
+}
+.year-detail {
+  gap: 10px;
+}
+#yearPicture .module-art {
+  width: clamp(94px, 10vw, 119px);
+}
+#yearDialog .module-art {
+  aspect-ratio: 1;
+}
+@media (max-height: 750px) and (min-width: 701px) {
+  #yearDialog {
+    height: min(715px, 96dvh);
+  }
+  .year-top {
+    padding-block: 13px;
+  }
+  .year-top h2 {
+    font-size: 23px;
+  }
+  #yearPicture .module-art {
+    width: 87px;
+  }
+  .year-detail {
+    padding-block: 12px;
+    gap: 8px;
+  }
+  #yearChapters {
+    padding-bottom: 12px;
+  }
+  #yearChapters button {
+    padding-block: 9px;
+  }
+}
+@media (max-width: 700px), (max-height: 599px) and (orientation: landscape) {
+  #yearDialog {
+    height: fit-content;
+  }
+  #yearPicture .module-art {
+    width: 70px;
+  }
+  .year-detail {
+    gap: 12px;
+  }
+  #yearDemo {
+    gap: 7px;
+    padding: 7px;
+    font-size: 13px;
+  }
+  #yearSample {
+    gap: 3px;
+  }
+  #yearPlayIcon {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 550px) {
+  .year-voice {
+    width: 38px;
+    height: 38px;
+  }
+  .year-lab .lab-top {
+    gap: 6px;
+  }
+  .year-lab .lab-progress {
+    font-size: 17px;
+  }
+  #yearPosition {
+    font-size: 10px;
+  }
+  #yearOpen span:nth-child(2) {
+    display: inline;
+    font-size: 0;
+  }
+  #yearOpen span:nth-child(2)::before {
+    content: "课程";
+    font-size: 11px;
+  }
+  #yearOpen {
+    gap: 3px;
+  }
+}
+@media (max-width: 370px) {
+  #yearOpen span:nth-child(2) {
+    display: none;
+  }
+}
+@media (max-height: 599px) and (orientation: landscape) {
+  .year-voice {
+    width: 33px;
+    height: 33px;
+  }
+}
+
+/* Use the same drawn rest as the rhythm planet, including on devices without a notation font. */
+.rhythm-car > span svg {
+  display: block;
+  width: 31px;
+  height: 28px;
+}
+.rhythm-car {
+  color: #426487;
+}
+.rhythm-car.rest {
+  color: #647e9c;
+}
+.year-lab .lab-message,
+.year-lab .foundation-caption {
+  color: #47688e;
+}
+.lab-mode .keyboard .black-key.target::after,
+.lab-mode .keyboard .white-key.target::after {
+  width: 16px;
+  height: 16px;
+  background: #ffc83d;
+  box-shadow: 0 0 0 4px #ffe39866;
+  bottom: 12%;
+}
+.lab-mode .keyboard .black-key.demo {
+  background: linear-gradient(90deg, #1569ad, #29b6ff, #177ec2);
+}
+body:not(.show-home) #parentBtn {
+  background: #eff8ff;
+  color: #285b9c;
+  border: 1px solid #cee6fc;
+  border-radius: 16px;
+}
+@media (orientation: landscape) and (max-height: 599px) {
+  .lab-mode:has(.year-lab) header,
+  .year-score header {
+    height: 46px;
+    padding-block: 2px;
+  }
+  .lab-mode:has(.year-lab) header button,
+  .year-score header button {
+    min-height: 35px;
+  }
+  .lab-mode:has(.year-lab) header .brand-icon,
+  .year-score header .brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .lab-mode:has(.year-lab) .play,
+  .year-score .play {
+    padding: 4px 9px 0;
+  }
+  .lab-mode:has(.year-lab) .score-card {
+    padding: 7px 14px;
+  }
+  .lab-mode:has(.year-lab) .keyboard-controls,
+  .year-score .keyboard-controls {
+    min-height: 40px;
+    margin-top: 4px;
+    padding-block: 2px;
+  }
+  .lab-mode:has(.year-lab) .keyboard-controls button,
+  .year-score .keyboard-controls button {
+    min-height: 34px;
+    height: 34px;
+  }
+  .year-lab {
+    display: grid;
+    grid-template-columns: 39% minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .year-lab .lab-top {
+    gap: 8px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .year-lab .lab-top h2 {
+    font-size: 17px;
+    line-height: 1.35;
+    margin: 0;
+  }
+  .year-lab .lab-progress {
+    font-size: 13px;
+    gap: 2px;
+  }
+  .year-lab .lab-bottom {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 0;
+  }
+  .year-lab .lab-message {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .year-lab .lab-stage {
+    grid-column: 2;
+    grid-row: 1/-1;
+    height: 100%;
+    padding: 0;
+  }
+  .year-lab .lab-parent {
+    display: none;
+  }
+  .year-lab .lab-actions {
+    gap: 4px;
+  }
+  .year-lab .lab-actions button {
+    font-size: 11px;
+    min-height: 35px;
+    padding: 5px 8px;
+  }
+  .year-lab .rhythm-car {
+    gap: 3px;
+  }
+  .year-lab .echo-orbs {
+    gap: 4px;
+  }
+  .year-lab .sound-orb {
+    width: min(8vw, 77px);
+    height: min(25vh, 96px);
+  }
+  .year-lab .sound-orb .orb-note {
+    height: 50%;
+    max-height: 60%;
+    flex: 0 0 60%;
+  }
+  .year-lab .sound-orb small {
+    font-size: 10px;
+    margin-top: 4px;
+  }
+}

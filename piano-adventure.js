@@ -202,47 +202,12 @@ const PianoAdventureData = (() => {
     save();
   }
   function renderHome() {
-    const done = profile.days[localDay()] || [];
-    q("dayProgress").textContent = storageFailed
+    window.PianoYear.refresh();
+    q("courseProgress").textContent = storageFailed
       ? "本次未保存"
-      : `完成 ${done.length} / 3`;
-    q("todayCourse").textContent = COURSE_LESSONS[nextReading()].title;
-    q("homeWarmBtn").querySelector("small").textContent =
-      PianoAdventureData.foundations[nextFoundation()].title;
-    document.querySelectorAll("[data-daily]").forEach((button) => {
-      const complete = done.includes(button.dataset.daily);
-      button.classList.toggle("done", complete);
-      button.querySelector(".stop-number").textContent = complete
-        ? "✓"
-        : { warm: "1", listen: "2", read: "3" }[button.dataset.daily];
-    });
-    q("courseProgress").textContent = profile.courses.length
-      ? `已探索 ${profile.courses.length} / 19`
-      : "19 节短课";
-    q("homeStartBtn").textContent =
-      done.length === 3
-        ? "今天练完啦 · 自由弹琴"
-        : done.length
-          ? "继续练习 →"
-          : "开始练习 →";
-  }
-  function nextReading() {
-    const last = profile.lastCourse;
-    if (!profile.courses.includes(last)) return last;
-    const next = COURSE_LESSONS.findIndex(
-      (_, i) => i > last && !profile.courses.includes(i),
-    );
-    if (next >= 0) return next;
-    return Math.max(
-      0,
-      COURSE_LESSONS.findIndex((_, i) => !profile.courses.includes(i)),
-    );
-  }
-  function nextFoundation() {
-    const index = PianoAdventureData.foundations.findIndex(
-      (item) => !profile.foundations.includes(item.id),
-    );
-    return index < 0 ? 0 : index;
+      : profile.courses.length
+        ? `已探索 ${profile.courses.length} / 19`
+        : "19 节短课";
   }
   window.PianoLearning = {
     renderHome,
@@ -299,6 +264,7 @@ const PianoAdventureData = (() => {
   };
   function data() {
     if (!session) return null;
+    if (session.card) return session.card.rounds[session.round];
     if (session.kind === "foundation")
       return PianoAdventureData.foundations[session.index];
     if (session.kind === "echo")
@@ -326,7 +292,7 @@ const PianoAdventureData = (() => {
         ?.classList.add("target");
     }
   }
-  function mount(kind, index = 0, difficulty = 0) {
+  function mount(kind, index = 0, difficulty = 0, card = null) {
     leave();
     leaveGame();
     stopPlayback();
@@ -341,6 +307,7 @@ const PianoAdventureData = (() => {
     freeNote = null;
     locked = false;
     session = {
+      card,
       kind,
       index,
       difficulty,
@@ -371,11 +338,13 @@ const PianoAdventureData = (() => {
     q("gameResult").hidden = true;
     clearKeyColors();
     if (kind === "orbit") return;
+    window.PianoYear.voice(q("yearLabVoice"), card);
     q("labParentTip").closest("details").open = false;
     renderPanel();
     requestAnimationFrame(locate);
   }
   function leave() {
+    clearYearScore();
     if (session?.kind === "orbit") window.PianoOrbit.leave();
     clearPlayback();
     clearKeyHint();
@@ -386,14 +355,19 @@ const PianoAdventureData = (() => {
   }
   function introMessage() {
     const current = data();
-    return session.kind === "foundation"
-      ? current.message
-      : session.kind === "echo"
-        ? "先听小旋律，再在琴键上弹回来。慢慢想，不用赶时间。"
-        : "先听，再用任意一颗琴键回答。第一下由你出发，不用赶拍子。";
+    return (
+      session.card?.message ||
+      (session.kind === "foundation"
+        ? current.message
+        : session.kind === "echo"
+          ? "先听小旋律，再在琴键上弹回来。慢慢想，不用赶时间。"
+          : "先听，再用任意一颗琴键回答。第一下由你出发，不用赶拍子。")
+    );
   }
+  const roundCount = () =>
+    session.card?.rounds.length ?? (session.kind === "foundation" ? 1 : 3);
   function renderProgress() {
-    const n = session.kind === "foundation" ? 1 : 3,
+    const n = roundCount(),
       finished =
         session.phase === "done"
           ? n
@@ -414,20 +388,27 @@ const PianoAdventureData = (() => {
       kind = session.kind,
       phase = session.phase;
     q("adventurePanel").dataset.phase = phase;
+    q("yearLabVoice").hidden =
+      !session.card || !["idle", "paused", "retry"].includes(phase);
     q("adventurePanel").dataset.kind = kind;
-    q("labBadge").textContent =
-      kind === "foundation"
+    q("labBadge").textContent = session.card
+      ? session.card.place +
+        "  ·  " +
+        ["热身", "听一听", "本周小课"][session.card.slot]
+      : kind === "foundation"
         ? `FIRST LITTLE STEPS · ${String(session.index + 1).padStart(2, "0")} / 06`
         : kind === "echo"
           ? "LISTEN, REMEMBER & PLAY"
           : "FEEL THE RHYTHM";
-    q("labTitle").textContent =
-      kind === "foundation"
+    q("labTitle").textContent = session.card
+      ? session.card.title
+      : kind === "foundation"
         ? current.title
         : kind === "echo"
           ? "旋律回声"
           : "节奏小火车";
-    q("labDifficulty").hidden = kind === "foundation";
+    q("labDifficulty").hidden = !!session.card || kind === "foundation";
+    q("adventurePanel").classList.toggle("year-lab", !!session.card);
     const labels =
       kind === "echo"
         ? ["两颗音", "三颗音", "四颗音"]
@@ -464,8 +445,11 @@ const PianoAdventureData = (() => {
     q("labMessage").textContent = session.wrong
       ? "差一点点，再试试这一颗。"
       : messages[phase] || "";
-    q("labParentTip").textContent =
-      kind === "foundation"
+    if (session.card && phase === "done")
+      q("labMessage").textContent = window.PianoYear.result();
+    q("labParentTip").textContent = session.card?.tip
+      ? session.card.tip
+      : kind === "foundation"
         ? current.tip
         : kind === "echo"
           ? "先哼一遍再找琴键，给孩子时间回想。需要时打开提示；正确音会留下来，弹错不会扣星。麦克风适合单音，松开延音踏板。"
@@ -492,7 +476,10 @@ const PianoAdventureData = (() => {
             ? "下一个发现 →"
             : "去认识五线谱 →"
           : "再玩一小局 ↻";
-    q("labHome").hidden = phase !== "done";
+    if (session.card && phase === "done")
+      q("labNext").textContent = window.PianoYear.nextLabel();
+    q("labHome").hidden =
+      phase !== "done" || (session.card && window.PianoYear.setDone());
     renderProgress();
     renderStage();
     refreshHint();
@@ -501,6 +488,11 @@ const PianoAdventureData = (() => {
     if (!session) return;
     const current = data(),
       phase = session.phase;
+    if (phase === "done" && session.card) {
+      q("labStage").innerHTML =
+        `<div class="lab-done"><span class="big-star" aria-hidden="true">★</span><strong>${session.card.title}，完成啦！</strong></div>`;
+      return;
+    }
     if (phase === "done") {
       q("labStage").innerHTML =
         `<div class="lab-done"><span class="big-star" aria-hidden="true">✦</span><strong>${session.kind === "foundation" ? "今天的发现，收藏好了。" : "我听见，你的音乐了。"}</strong><p>${session.kind === "foundation" ? "在真琴上也弹一次，再给家人听。" : "不计快慢，不扣星。喜欢的话，明天再来。"}</p></div>`;
@@ -527,7 +519,7 @@ const PianoAdventureData = (() => {
                 : !rest && index === session.cursor;
             const done =
               phase === "roundDone" || (!rest && index < session.cursor);
-            return `<div class="rhythm-car ${rest ? "rest " : ""}${isCurrent ? "current " : ""}${done ? "done" : ""}" style="--beats:${beats}"><span aria-hidden="true">${rest ? "𝄽" : beats === 2 ? "𝅗𝅥" : "♩"}</span><small>${rest ? "等一拍" : beats === 2 ? "走—走" : "走"}</small></div>`;
+            return `<div class="rhythm-car ${rest ? "rest " : ""}${isCurrent ? "current " : ""}${done ? "done" : ""}" style="--beats:${beats}"><span aria-hidden="true">${window.PianoOrbit.rhythmGlyph(rest ? "rest" : beats === 2 ? "two" : "one")}</span><small>${rest ? "等一拍" : beats === 2 ? "走—走" : "走"}</small></div>`;
           })
           .join("") +
         "</div>";
@@ -541,9 +533,13 @@ const PianoAdventureData = (() => {
             ? session.playingIndex === i
             : phase === "responding" && i === session.cursor;
         const done = phase === "roundDone" || i < session.cursor;
-        const label = current.labels?.[i] || pitchLabel(note),
+        const label =
+            (current.labels?.[i] || pitchLabel(note)) +
+            (session.card && current.beats
+              ? " · " + current.beats[i] + "拍"
+              : ""),
           visible = show || done || (phase === "listening" && isCurrent);
-        const mark = current.ranges ? (i % 2 ? "↑" : "↓") : "♪";
+        const mark = current.ranges?.[i] === "high" ? "↑" : "↓";
         return `<div class="sound-orb ${isCurrent ? "current " : ""}${done ? "done " : ""}${session.wrong && i === session.cursor ? "try-again" : ""}" aria-label="第 ${i + 1} 颗${done ? "已接住" : show ? " " + label : ""}"><span class="orb-note" aria-hidden="true">${current.ranges && visible ? mark : visible ? `<img src="${pianoAssetUrl("assets/lesson-art/blue-note.webp")}" alt="" draggable="false">` : "?"}</span><small>${visible ? label : "听一听"}</small></div>`;
       })
       .join("");
@@ -626,12 +622,10 @@ const PianoAdventureData = (() => {
     clearTimeout(feedbackTimer);
     session.wrong = false;
     clearKeyHint();
-    session.phase =
-      session.kind === "foundation" || session.round === 2
-        ? "done"
-        : "roundDone";
+    session.phase = session.round + 1 === roundCount() ? "done" : "roundDone";
     if (session.phase === "done") {
-      if (session.kind === "foundation") {
+      if (session.card) window.PianoYear.finish(session.card);
+      else if (session.kind === "foundation") {
         const id = data().id;
         if (!profile.foundations.includes(id)) profile.foundations.push(id);
         markDaily("warm");
@@ -657,6 +651,7 @@ const PianoAdventureData = (() => {
         const result = PianoAdventureData.assessRhythm(expected, session.times);
         if (result.matched) completeRound();
         else {
+          if (session.card) session.card.needsHelp = true;
           session.phase = "retry";
           session.cursor = 0;
           renderPanel();
@@ -683,6 +678,7 @@ const PianoAdventureData = (() => {
         : note === target;
     clearTimeout(feedbackTimer);
     if (!correct) {
+      if (session.card) session.card.needsHelp = true;
       session.wrong = true;
       renderPanel();
       feedbackTimer = setTimeout(() => {
@@ -758,22 +754,8 @@ const PianoAdventureData = (() => {
     q("closeCourse").focus({ preventScroll: true });
   }
   q("homeFoundationBtn").onclick = openFoundations;
-  q("homeWarmBtn").onclick = () => mount("foundation", nextFoundation());
-  q("homeEchoBtn").onclick = q("homeListenBtn").onclick = () => mount("echo");
+  q("homeEchoBtn").onclick = () => mount("echo");
   q("homeRhythmBtn").onclick = () => mount("rhythm");
-  q("homeContinueBtn").onclick = () => {
-    selectCourse(nextReading());
-    enterPractice();
-  };
-  q("homeStartBtn").onclick = () => {
-    const done = profile.days[localDay()] || [];
-    if (!done.includes("warm")) mount("foundation", nextFoundation());
-    else if (!done.includes("listen")) mount("echo");
-    else if (!done.includes("read")) {
-      selectCourse(nextReading());
-      enterPractice();
-    } else q("homeExploreBtn").click();
-  };
   q("labStart").onclick = () => {
     if (session?.phase === "retry") {
       session.phase = "responding";
@@ -797,7 +779,8 @@ const PianoAdventureData = (() => {
       session.round++;
       session.cursor = 0;
       play();
-    } else if (session.kind === "foundation") {
+    } else if (session.card) window.PianoYear.next();
+    else if (session.kind === "foundation") {
       if (session.index < 5) mount("foundation", session.index + 1);
       else {
         leave();
@@ -869,6 +852,7 @@ const PianoAdventureData = (() => {
   });
   window.addEventListener("pagehide", pause);
   window.PianoAdventure = {
+    openYear: (card) => mount(card.kind, 0, 0, card),
     openOrbit: () => mount("orbit"),
     completeListening: () => markDaily("listen"),
     active: () => !!session,

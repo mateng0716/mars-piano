@@ -6,14 +6,32 @@ const voices=new Map(),$=s=>document.querySelector(s);
 const pianoSampleNotes='C2 D2 E2 F2 G2 G#2 A2 A#2 B2 C3 D3 E3 F3 G3 A3 B3 C4 D4 E4 F4 G4 G#4 A4 A#4 B4 C#5 D5 D#5 E5 F5 F#5 G5 G#5 A5 A#5 B5 C6 C#6 D6 D#6 F6 F#6 G6 G#6 A6 A#6'.split(' ');
 const pianoBuffers=new Map();let pianoPreloadStarted=false,pianoOutput=null;
 const notes=()=>hand==='right'?['C4','D4','E4','F4','G4','A4','B4','C5']:['C3','D3','E3','F3','G3','A3','B3','C4'];
-const groups=()=>pieceIndex!==null?(hand==='both'?bothHandGroups():MUSIC_PIECES[pieceIndex].hands[hand]):courseIndex!==null?COURSE_LESSONS[courseIndex].groups:[[]];
+// A first-year score uses the shared stave, without modifying the 19 full lessons.
+let yearScore=null;
+function activeLesson(){return yearScore||COURSE_LESSONS[courseIndex]}
+function clearYearScore(){
+ yearScore=null;
+ window.PianoYear?.stopVoice();
+ $('#yearStaffVoice').hidden=true;
+ document.body.classList.remove('year-score');
+}
+function selectYearScore(card){
+ window.PianoAdventure.leave();
+ stopPlayback();stopSinging();clearTimeout(timer);
+ pieceIndex=null;courseIndex=0;group=0;position=0;freeNote=null;
+ yearScore=card;
+ window.PianoYear.voice($('#yearStaffVoice'),card);
+ document.body.classList.add('year-score');
+ render(true);enterPractice();
+}
+const groups=()=>pieceIndex!==null?(hand==='both'?bothHandGroups():MUSIC_PIECES[pieceIndex].hands[hand]):courseIndex!==null?activeLesson().groups:[[]];
 const phrase=()=>groups()[group]||[],current=()=>phrase()[position];
 const stepOf=item=>item&&item.rest?null:typeof item==='number'?item:item.step;
 const alterOf=item=>typeof item==='number'?'':item?.alter||'';
 const writtenPitchOf=item=>item?.pitch||notes()[stepOf(item)];
 const pitchOf=item=>{if(item==null||item.rest)return null;if(item.pitch)return item.pitch;const base=writtenPitchOf(item),alter=alterOf(item);if(!alter)return base;if(alter==='#')return base[0]+'#'+base.slice(1);const flats={C:'B',D:'C#',E:'D#',F:'E',G:'F#',A:'G#',B:'A#'};const replacement=flats[base[0]];return replacement+(replacement==='B'&&base[0]==='C'?Number(base.slice(1))-1:base.slice(1))};
 const labelOf=item=>item?.rest?'休止':item?.pitch?item.pitch.replace('#','♯'):names[stepOf(item)]+(alterOf(item)==='#'?'♯':alterOf(item)==='b'?'♭':'');
-const beatOf=(item,i)=>item?.beats||COURSE_LESSONS[courseIndex]?.beats?.[i]||1;
+const beatOf=(item,i)=>item?.beats||activeLesson()?.beats?.[i]||1;
 const meterParts=meter=>meter.split('/').map(Number);
 const measureLength=meter=>{const [count,denominator]=meterParts(meter);return count*4/denominator};
 const pieceBarLength=(piece,index)=>index===0&&piece.pickupBeats?piece.pickupBeats:measureLength(piece.meter);
@@ -75,14 +93,14 @@ function renderStaff(){
  $('#staff').classList.toggle('piece-score',pieceIndex!==null);
  if(pieceIndex!==null){renderPieceStaff();return}
  const freeMode=courseIndex===null&&pieceIndex===null;
- const right=freeMode?(freeNote===null||midi(freeNote)>=60):hand==='right',p=freeMode?(freeNote?[{pitch:freeNote}]:[]):phrase(),courseTitle=courseIndex===null?'':COURSE_LESSONS[courseIndex].title;
- const timeSig=pieceIndex!==null?MUSIC_PIECES[pieceIndex].meter:courseTitle.includes('4/4')?'4/4':courseTitle==='2/4 与 3/4 拍'?(group<2?'2/4':'3/4'):courseTitle==='6/8 拍'?'6/8':null;
+ const right=freeMode?(freeNote===null||midi(freeNote)>=60):hand==='right',p=freeMode?(freeNote?[{pitch:freeNote}]:[]):phrase(),courseTitle=courseIndex===null?'':activeLesson().title;
+ const timeSig=yearScore?yearScore.meter:pieceIndex!==null?MUSIC_PIECES[pieceIndex].meter:courseTitle.includes('4/4')?'4/4':courseTitle==='2/4 与 3/4 拍'?(group<2?'2/4':'3/4'):courseTitle==='6/8 拍'?'6/8':null;
  const isPiece=pieceIndex!==null,barLength=isPiece?measureLength(MUSIC_PIECES[pieceIndex].meter):0,onsets=isPiece?noteOnsets(p):[];
  const start=p.length>6?210:p.length>4?235:p.length===1?400:305,gap=p.length<2?0:Math.min(95,(730-start)/(p.length-1));
  const lines=[48,64,80,96,112].map(y=>`<line x1="75" x2="750" y1="${y}" y2="${y}" stroke="#8cabc9" stroke-width="2.6"/>`).join('');
  const signature=timeSig?`<text x="165" y="77" text-anchor="middle" font-size="27" font-weight="900" fill="#4777a3">${timeSig.split('/')[0]}</text><text x="165" y="108" text-anchor="middle" font-size="27" font-weight="900" fill="#4777a3">${timeSig.split('/')[1]}</text>`:'';
  const measureSize=courseTitle==='2/4 与 3/4 拍'?(group<2?2:3):0;
- const barlines=measureSize?Array.from({length:Math.floor((p.length-1)/measureSize)},(_,i)=>{const x=start+(i+1)*measureSize*gap-gap/2;return `<line x1="${x}" x2="${x}" y1="48" y2="112" stroke="#8cabc9" stroke-width="2.5"/>`}).join(''):isPiece?'<line x1="756" x2="756" y1="48" y2="112" stroke="#638aa6" stroke-width="3"/>':'';
+ const barlines=measureSize?Array.from({length:Math.floor((p.length-1)/measureSize)},(_,i)=>{const x=start+(i+1)*measureSize*gap-gap/2;return `<line x1="${x}" x2="${x}" y1="48" y2="112" stroke="#8cabc9" stroke-width="2.5"/>`}).join(''):isPiece||yearScore?.meter?'<line x1="756" x2="756" y1="48" y2="112" stroke="#638aa6" stroke-width="3"/>':'';
  const beatGuides=isPiece?(()=>{const [count,denominator]=meterParts(MUSIC_PIECES[pieceIndex].meter),unit=4/denominator;return Array.from({length:count},(_,i)=>{const x=208+i*unit/barLength*540;return `<line x1="${x}" x2="${x}" y1="40" y2="46" stroke="#9ab9c7" stroke-width="2"/><text x="${x+unit/barLength*270}" y="30" text-anchor="middle" font-size="14" font-weight="800" fill="#5b87a2">${i+1}</text>`}).join('')})():'';
  const naturalIndex=note=>{const match=/^([A-G])#?(\d)$/.exec(note);return (Number(match[2])*7)+'CDEFGAB'.indexOf(match[1])};
  const bottomIndex=naturalIndex(right?'E4':'G2');
@@ -101,6 +119,7 @@ function renderStaff(){
 }
 // One note route for touch, accessible keyboard buttons and real-piano inputs.
 function handlePianoInput(note,detail={source:'screen',at:performance.now()}){
+ if(window.PianoYear?.speaking())return;
  if(document.body.classList.contains('show-home')||document.querySelector('dialog[open]')||!$('#courseDrawer').hidden)return;
  if(window.PianoAdventure?.active()){window.PianoAdventure.noteOn(note,detail);return}
  if(!Number.isFinite(midi(note))||midi(note)<36||midi(note)>96)return;
@@ -127,14 +146,36 @@ function keyPosition(b,v){const key=b.getBoundingClientRect(),viewport=v.getBoun
 function locate(){const target=window.PianoAdventure?.active()?window.PianoAdventure.targetPitch():gameMode?(game?.target||notes()[0]):pitchOf(current())||notes()[0],b=$(`#keyboard [data-note="${target}"]`),v=$('#keyboardViewport');if(b){const {center}=keyPosition(b,v);v.scrollTo({left:center-v.clientWidth/2,behavior:'smooth'})}}
 function revealCurrent(){const pitch=pitchOf(current()),b=pitch?$(`#keyboard [data-note="${pitch}"]`):null,v=$('#keyboardViewport');if(!b)return;const {left,right,center}=keyPosition(b,v);if(left<v.scrollLeft+12||right>v.scrollLeft+v.clientWidth-12)v.scrollTo({left:center-v.clientWidth/2,behavior:'smooth'})}
 function updateHint(){if(window.PianoAdventure?.active()){window.PianoAdventure.refreshHint();return}$('#keyboard').querySelectorAll('.target').forEach(b=>b.classList.remove('target'));$('#keyboard').querySelectorAll('[data-finger]').forEach(b=>b.removeAttribute('data-finger'));if(courseIndex!==null)notes().slice(0,5).forEach((note,i)=>{const b=$(`#keyboard [data-note="${note}"]`);if(b)b.dataset.finger=hand==='right'?i+1:5-i});if($('#hint').checked&&pitchOf(current()))$(`#keyboard [data-note="${pitchOf(current())}"]`)?.classList.add('target')}
-function render(centerFirst=false){clearTimeout(timer);locked=false;clearKeyColors();$('#groupCelebration').hidden=true;$('#feedback').textContent='';$('#nextBtn').hidden=true;document.body.classList.toggle('free-mode',courseIndex===null&&pieceIndex===null);document.body.classList.toggle('piece-mode',pieceIndex!==null);document.body.classList.toggle('both-hands',pieceIndex!==null&&hand==='both');if(current()?.rest){$('#feedback').textContent='休止一拍 · 不按键';if(!playing&&!document.hidden)timer=setTimeout(advance,850)}$('#lessonBadge').hidden=courseIndex===null&&pieceIndex===null;if(courseIndex!==null)$('#lessonBadge').textContent=`${String(courseIndex+1).padStart(2,'0')} · ${COURSE_LESSONS[courseIndex].title} · ${group+1}/${groups().length} 组`;if(pieceIndex!==null)$('#lessonBadge').textContent=`${MUSIC_PIECES[pieceIndex].title} · ${hand==='both'?'双手':hand==='right'?'右手':'左手'} · ${pieceProgressLabel(MUSIC_PIECES[pieceIndex],group)}`;renderLessonIdea();renderStaff();updateHint();syncPieceControls();requestAnimationFrame(centerFirst?locate:revealCurrent);const dual=courseIndex!==null&&['降号 ♭','黑键的两个名字'].includes(COURSE_LESSONS[courseIndex].title);for(const octave of [2,3,4,5,6]){const key=$(`#keyboard [data-note="D#${octave}"] span`);if(key)key.innerHTML=dual?'D♯<br>E♭':'D♯'}}
+function render(centerFirst=false){
+ if(yearScore){
+   hand=yearScore.hands[group];
+   $('#yearStaffVoice').disabled=playing||!!current()?.rest;
+   document.querySelectorAll('[data-hand]').forEach(b=>b.classList.toggle('selected',b.dataset.hand===hand));
+ }
+ clearTimeout(timer);locked=false;clearKeyColors();$('#groupCelebration').hidden=true;$('#feedback').textContent='';$('#nextBtn').hidden=true;document.body.classList.toggle('free-mode',courseIndex===null&&pieceIndex===null);document.body.classList.toggle('piece-mode',pieceIndex!==null);document.body.classList.toggle('both-hands',pieceIndex!==null&&hand==='both');if(current()?.rest){$('#feedback').textContent='休止一拍 · 不按键';if(!playing&&!document.hidden)timer=setTimeout(advance,850)}$('#lessonBadge').hidden=courseIndex===null&&pieceIndex===null;if(yearScore)$('#lessonBadge').textContent=(yearScore.slot===0?'复习 · '+yearScore.title:yearScore.place)+' · '+(hand==='left'?'左手':'右手')+' · '+(group+1)+'/'+groups().length+' 句';
+ else if(courseIndex!==null)$('#lessonBadge').textContent=`${String(courseIndex+1).padStart(2,'0')} · ${COURSE_LESSONS[courseIndex].title} · ${group+1}/${groups().length} 组`;if(pieceIndex!==null)$('#lessonBadge').textContent=`${MUSIC_PIECES[pieceIndex].title} · ${hand==='both'?'双手':hand==='right'?'右手':'左手'} · ${pieceProgressLabel(MUSIC_PIECES[pieceIndex],group)}`;renderLessonIdea();renderStaff();updateHint();syncPieceControls();requestAnimationFrame(centerFirst?locate:revealCurrent);const dual=courseIndex!==null&&['降号 ♭','黑键的两个名字'].includes(COURSE_LESSONS[courseIndex].title);for(const octave of [2,3,4,5,6]){const key=$(`#keyboard [data-note="D#${octave}"] span`);if(key)key.innerHTML=dual?'D♯<br>E♭':'D♯'}}
 function renderLessonIdea(){
- const lesson=COURSE_LESSONS[courseIndex];
+ const lesson=activeLesson();
  $('#lessonIdea').hidden=!lesson;
- $('#lessonIdea').textContent=lesson?.idea||'';
+ $('#lessonIdea').textContent=yearScore?yearScore.message:lesson?.idea||'';
 }
-function judge(b){if(courseIndex===null&&pieceIndex===null||locked||playing)return;if(current()?.rest){b.classList.add('wrong');setTimeout(()=>b.classList.remove('wrong'),1400);$('#feedback').textContent='休止时停一拍';return}$('#keyboard').querySelectorAll('.preview').forEach(k=>k.classList.remove('preview'));if(b.dataset.note!==pitchOf(current())){b.classList.add('wrong');setTimeout(()=>b.classList.remove('wrong'),1400);$('#feedback').textContent='再试一次';return}locked=true;clearKeyColors();b.classList.add('correct');$('#feedback').textContent='✓';timer=setTimeout(advance,420)}
-function showCelebration(){window.PianoOrbit?.suggest(courseIndex);window.PianoLearning?.completeReading(courseIndex,pieceIndex);locked=true;clearKeyColors();$('#keyboard').querySelectorAll('.target').forEach(b=>b.classList.remove('target'));const box=$('#groupCelebration');box.hidden=false;box.classList.add('finished');$('#celebrationProgress').innerHTML=Array.from({length:groups().length},()=>'<span class="done"></span>').join('');$('#nextBtn').hidden=false;if(pieceIndex!==null){if(hand==='both'){$('#celebrationTitle').textContent='双手谱读完了';$('#celebrationGuide').textContent='再读一遍，或回首页选另一首。';$('#nextBtn').textContent='再读这首 ↻';return}pieceDone[hand]=true;const other=hand==='right'?'left':'right';$('#celebrationTitle').textContent='这一只手读完了';$('#celebrationGuide').textContent=pieceDone[other]?'双手谱都读完了！可以再读一遍，或选下一首。':`接下来试试${other==='right'?'右手':'左手'}谱。`;$('#nextBtn').textContent=pieceDone[other]?'再读这首 ↻':`练${other==='right'?'右手':'左手'} →`;return}$('#celebrationTitle').textContent='这节练完了';$('#celebrationGuide').textContent=courseIndex<COURSE_LESSONS.length-1?`接下来：${COURSE_LESSONS[courseIndex+1].title}`:'课程已完成，可以去曲子识谱试试。';$('#nextBtn').textContent=courseIndex<COURSE_LESSONS.length-1?'进入下一课 →':'去曲子识谱 →'}
+function judge(b){if(courseIndex===null&&pieceIndex===null||locked||playing)return;if(current()?.rest){if(yearScore){yearScore.needsHelp=true;yearScore.missedGroup=group;}b.classList.add('wrong');setTimeout(()=>b.classList.remove('wrong'),1400);$('#feedback').textContent='休止时停一拍';return}$('#keyboard').querySelectorAll('.preview').forEach(k=>k.classList.remove('preview'));if(b.dataset.note!==pitchOf(current())){if(yearScore){yearScore.needsHelp=true;yearScore.missedGroup=group;}b.classList.add('wrong');setTimeout(()=>b.classList.remove('wrong'),1400);$('#feedback').textContent='再试一次';return}locked=true;clearKeyColors();b.classList.add('correct');$('#feedback').textContent='✓';timer=setTimeout(advance,420)}
+function showCelebration(){
+ if(yearScore){
+   window.PianoYear.finish(yearScore);
+   $('#orbitFromLesson').hidden=true;
+ }else{
+   window.PianoOrbit?.suggest(courseIndex);
+   window.PianoLearning?.completeReading(courseIndex,pieceIndex);
+ }
+ locked=true;clearKeyColors();$('#keyboard').querySelectorAll('.target').forEach(b=>b.classList.remove('target'));const box=$('#groupCelebration');box.hidden=false;box.classList.add('finished');$('#celebrationProgress').innerHTML=Array.from({length:groups().length},()=>'<span class="done"></span>').join('');$('#nextBtn').hidden=false;
+ if(yearScore){
+   $('#celebrationTitle').textContent=yearScore.title+'，完成啦！';
+   $('#celebrationGuide').textContent=window.PianoYear.result();
+   $('#nextBtn').textContent=window.PianoYear.nextLabel();
+   return;
+ }
+ if(pieceIndex!==null){if(hand==='both'){$('#celebrationTitle').textContent='双手谱读完了';$('#celebrationGuide').textContent='再读一遍，或回首页选另一首。';$('#nextBtn').textContent='再读这首 ↻';return}pieceDone[hand]=true;const other=hand==='right'?'left':'right';$('#celebrationTitle').textContent='这一只手读完了';$('#celebrationGuide').textContent=pieceDone[other]?'双手谱都读完了！可以再读一遍，或选下一首。':`接下来试试${other==='right'?'右手':'左手'}谱。`;$('#nextBtn').textContent=pieceDone[other]?'再读这首 ↻':`练${other==='right'?'右手':'左手'} →`;return}$('#celebrationTitle').textContent='这节练完了';$('#celebrationGuide').textContent=courseIndex<COURSE_LESSONS.length-1?`接下来：${COURSE_LESSONS[courseIndex+1].title}`:'课程已完成，可以去曲子识谱试试。';$('#nextBtn').textContent=courseIndex<COURSE_LESSONS.length-1?'进入下一课 →':'去曲子识谱 →'}
 function advance(){if(position<phrase().length-1){position++;render()}else if(group<groups().length-1){group++;position=0;render()}else showCelebration()}
 function reset(){group=0;position=0;render(true)}
 function clearKeyColors(){$('#keyboard').querySelectorAll('.correct,.wrong,.preview').forEach(k=>k.classList.remove('correct','wrong','preview'))}
@@ -223,6 +264,7 @@ function leaveGame(){if(!gameMode)return;clearInterval(gameTick);gameTick=null;c
 function enterPractice(){window.scrollTo(0,0);document.body.classList.remove('show-home');requestAnimationFrame(locate)}
 function showHome(){window.PianoAdventure?.leave();window.PianoInput?.stopMicrophone();leaveGame();stopPlayback();clearTimeout(timer);stopSinging();if(narrationAudio){narrationAudio.pause();narrationAudio=null}document.body.classList.add('show-home');$('#homeView').scrollTop=0;$('#courseDrawer').hidden=true;window.PianoLearning?.renderHome();applyPendingUpdate()}
 function chooseHand(next){
+ if(yearScore)return;
  if(gameMode){
   if(game.status==='playing'||game.status==='celebrating')return;
   hand=next;game.status='idle';game.target=pickGameNote(game.target);game.visual=null;game.score=0;game.streak=0;game.best=0;game.correct=0;
@@ -239,14 +281,13 @@ try{const size=JSON.parse(localStorage.getItem('mars-piano-keyboard-size')||'nul
 for(const id of ['keyWidth','keyHeight'])$('#'+id).oninput=()=>{applyKeyboardSize();saveKeyboardSize()};
 applyKeyboardSize();
 $('#hearBtn').onclick=()=>ping(pitchOf(current()));
-$('#nextBtn').onclick=()=>{if(pieceIndex!==null){if(hand==='both'){reset();return}const other=hand==='right'?'left':'right';if(!pieceDone[other])chooseHand(other);else reset();return}if(courseIndex<COURSE_LESSONS.length-1){selectCourse(courseIndex+1);$('#courseDrawer').hidden=true}else openDrawer('pieces')};
+$('#nextBtn').onclick=()=>{if(yearScore)return window.PianoYear.next();if(pieceIndex!==null){if(hand==='both'){reset();return}const other=hand==='right'?'left':'right';if(!pieceDone[other])chooseHand(other);else reset();return}if(courseIndex<COURSE_LESSONS.length-1){selectCourse(courseIndex+1);$('#courseDrawer').hidden=true}else openDrawer('pieces')};
 $('#playBtn').onclick=()=>playing?stopPlayback():playDemo();
 $('#singBtn').onclick=()=>micStream?stopSinging():startSinging();
 $('#gameStart').onclick=startGame;
 $('#gameExit').onclick=showHome;
 $('#closeCourse').onclick=()=>{if(narrationAudio){narrationAudio.pause();narrationAudio=null}$('#courseDrawer').hidden=true};
 $('#homeCourseBtn').onclick=()=>openDrawer('course');
-$('#homeContinueBtn').onclick=$('#homeCourseBtn').onclick;
 $('#homeExploreBtn').onclick=()=>{window.PianoAdventure?.leave();leaveGame();stopPlayback();courseIndex=null;pieceIndex=null;freeNote=null;stopSinging();reset();enterPractice()};
 $('#homePracticeBtn').onclick=()=>openDrawer('pieces');
 $('#homeGameBtn').onclick=enterGame;
