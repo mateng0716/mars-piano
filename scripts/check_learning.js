@@ -440,4 +440,58 @@ check(
     }
   },
 );
+const scores = vm.runInNewContext(
+  fs.readFileSync(path.join(root, "music-data.js"), "utf8") +
+    "\n;({pieces:MUSIC_PIECES,perform:scorePerformance})",
+);
+const blessing = scores.pieces.find((p) => p.id === "zhufu-zuguo");
+check("full score follows the two endings and printed time changes", () => {
+  const route = Array.from({ length: 33 }, (_, i) => i + 1);
+  const order = [...route.slice(0, 27), ...route.slice(1, 25), ...route.slice(27)];
+  assert.deepEqual([...blessing.order], order);
+  for (const [i, number] of order.entries()) {
+    const beats = [9, 18, 29, 31].includes(number) ? 2 : 4;
+    assert.equal(blessing.meters[i], beats + "/4");
+    for (const side of ["right", "left"]) {
+      const bar = blessing.hands[side][i];
+      assert.equal(bar.reduce((sum, note) => sum + note.beats, 0), beats);
+      for (const n of bar) if (!n.rest) assert.match(String(n.finger), /^[1-5]$/);
+    }
+  }
+});
+check("bass roots and sparse changes follow the printed measures on both passes", () => {
+  const roots = "-CFCGCFGG" + "CCAFDCAAD" + "GCFCGCCDC" + "DCGGCC";
+  const cues = {2:"13",9:"2",11:"213",18:"2",19:"13",29:"2",31:"2"};
+  assert.equal(roots.length, 33);
+  for (const [i, number] of blessing.order.entries()) {
+    const bar = blessing.hands.left[i];
+    const root = bar[0].root;
+    assert.equal(root || "-", roots[number - 1]);
+    if (root) {
+      assert.equal(root, bar[0].pitch[0]);
+      assert.equal(bar[0].finger, 5);
+    } else assert.ok(bar[0].rest);
+    assert.ok(!bar[0].showFinger && bar.slice(1).every(n => !n.root));
+    assert.equal(bar.filter(n => n.showFinger).map(n => n.finger).join(""), cues[number] || "");
+  }
+});
+for (const [side, attacks] of [["right", 262], ["left", 402], ["both", 664]]) {
+  check("score playback and reading use the same attacks for " + side, () => {
+    const plan = scores.perform(blessing, side);
+    assert.equal(plan.beats, 216);
+    assert.ok(plan.frames.every((f, i) => i === 0 || f.beat > plan.frames[i-1].beat));
+    const audio = plan.frames.flatMap((frame) => frame.notes);
+    const keys = blessing.parts[side].flat().filter((n) => n.pitch);
+    assert.equal(audio.length, attacks);
+    assert.equal(audio.map((n) => n.pitch).join(), keys.map((n) => n.pitch).join());
+    assert.ok(audio.every((n) => !n.tieIn && !n.rest && n.held > 0));
+  });
+}
+check("the last tied D5 rings for five beats without re-attack", () => {
+  const ending = scores.perform(blessing, "right", blessing.order.indexOf(30));
+  const notes = ending.frames.flatMap((frame) => frame.notes);
+  assert.equal(notes.map((n) => n.pitch).join(), "D5,C5,A4,C5");
+  assert.equal(notes[0].held, 5);
+  assert.equal(ending.frames.find((frame) => frame.notes[0]?.pitch === "C5").beat, 5);
+});
 console.log(`${count} learning checks passed.`);
