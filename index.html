@@ -26,7 +26,7 @@
     />
     <link rel="manifest" href="manifest.webmanifest" />
     <script>
-      window.PIANO_RELEASE = "year-one-20261225-1";
+      window.PIANO_RELEASE = "blessing-20261230-2";
       window.pianoRefreshToken =
         new URLSearchParams(location.search).get("refresh") || "";
       window.pianoAssetUrl = (path) => {
@@ -218,7 +218,7 @@
               type="button"
             >
               <span class="module-art" aria-hidden="true"></span>
-              <span><b>曲子识谱</b><small>6 首练习 · 左右手</small></span>
+              <span><b>曲子识谱</b><small>7 首练习 · 左右手</small></span>
             </button>
             <button id="homeEchoBtn" class="home-card echo-card" type="button">
               <span class="module-art" aria-hidden="true"></span>
@@ -387,6 +387,15 @@
                 看音符，按下对应的琴键。弹错了可以再试。
               </p>
               <p id="gameStats" class="game-stats" aria-live="off" hidden></p>
+            </div>
+            <div id="scoreTools" class="score-tools" role="group" aria-label="分段练习" hidden>
+              <div class="score-jump">
+                <button type="button" id="barPrev" aria-label="上一小节">‹</button>
+                <select id="barSelect" aria-label="选择演奏小节"></select>
+                <button type="button" id="barNext" aria-label="下一小节">›</button>
+              </div>
+              <select id="scoreSpeed" aria-label="试听速度"></select>
+              <button type="button" id="barDemo">听本节</button>
             </div>
             <div id="staff" class="staff" aria-label="五线谱"></div>
             <div

@@ -2205,3 +2205,210 @@ main {
     height: 70%;
   }
 }
+
+/* Complete scores use original bar numbers, with the two hands on one timeline. */
+.piece-item.new-score {
+  background: #e8f5ff;
+  border-color: #96caeb;
+}
+.new-score .course-num {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1372aa;
+}
+.new-score .piece-start {
+  color: #11649d;
+  font-weight: 800;
+}
+body:not(.piece-mode) .score-tools {
+  display: none;
+}
+.score-tools,
+.score-jump {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.score-tools {
+  flex: none;
+  margin: 2px auto 3px;
+}
+.score-jump {
+  gap: 0;
+  border-radius: 13px;
+  background: #eaf4fb;
+}
+.score-tools select,
+.score-tools button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  color: #285d85;
+  background: #eaf4fb;
+  border: 0;
+  border-radius: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.score-tools select {
+  text-align: center;
+  padding: 0 6px;
+}
+.score-jump button {
+  font-size: 24px;
+  width: 42px;
+  line-height: 1;
+}
+.score-tools :disabled {
+  opacity: .46;
+  cursor: default;
+}
+.fingered.piece-mode #playBtn {
+  color: #234967;
+  border-color: #edc56b;
+  background: #ffe193;
+  font-weight: 850;
+  min-width: 95px;
+}
+.fingered .staff :is(.score-note,.score-rest) {
+  color: #476785;
+}
+.fingered .staff .now {
+  color: #0869b7;
+}
+.fingered .staff .played {
+  color: #238363;
+}
+.fingered .staff .score-note:focus-visible :is(.finger-number,.bass-root) {
+  text-decoration: underline;
+}
+.fingered.piece-mode .keyboard .white-key[data-finger]:before {
+  background: #267bb9;
+  color: white;
+  font-size: 17px;
+  width: 30px;
+  height: 30px;
+  bottom: max(11px,18%);
+}
+.fingered.piece-mode .keyboard .white-key.target:after {
+  display: none;
+}
+.fingered .celebration-progress {
+  max-width: 90%;
+  width: 450px;
+  gap: 2px;
+}
+.fingered .celebration-progress span {
+  flex: 1;
+  background: #56ac98;
+  border-radius: 4px;
+}
+.fingered.piece-mode .lesson-badge {
+  color: #315c81;
+  font-size: 13px;
+}
+@media (min-width: 1050px) {
+  .fingered.piece-mode .score-tools {
+    position: absolute;
+    top: 12px;
+    right: 415px;
+  }
+  .fingered.piece-mode #feedback {
+    position: absolute;
+    right: 6px;
+    top: 54px;
+  }
+}
+@media (max-width: 1049px) {
+  .fingered.piece-mode #feedback {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .fingered.piece-mode .score-tools {
+    order: 1;
+    gap: 5px;
+    margin: 2px 0;
+  }
+  .score-tools select,
+  .score-tools button {
+    min-height: 36px;
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .score-jump button {
+    width: 31px;
+    font-size: 20px;
+  }
+  .fingered.piece-mode .lesson-badge {
+    font-size: 11px;
+  }
+  .fingered.piece-mode .staff {
+    order: 2;
+  }
+}
+@media (min-width: 1050px) and (max-width: 1120px) {
+  .fingered.piece-mode .score-tools { right: 372px; }
+}
+@media (min-width: 551px) and (max-height: 650px) {
+  .fingered.piece-mode:not(.show-home) header {
+    height: 48px;
+    padding-block: 3px;
+  }
+  .fingered.piece-mode .play { padding: 4px 8px 0; }
+  .fingered.piece-mode .score-card { padding-top: 48px; }
+  .fingered.piece-mode .score-overlay { top: 3px; right: 7px; gap: 4px; }
+  .fingered.piece-mode .score-tools {
+    position: absolute;
+    top: 3px;
+    left: 7px;
+    right: auto;
+    gap: 5px;
+  }
+  .fingered.piece-mode :is(.lesson-badge,#feedback) { display: none; }
+  .fingered.piece-mode .score-hands button { min-height: 32px; padding: 1px 8px; }
+  .fingered.piece-mode #playBtn { min-height: 37px; padding: 1px 8px; min-width: 84px; }
+  .fingered.piece-mode .score-tools :is(button,select) {
+    min-height: 36px;
+    padding: 1px 5px;
+    font-size: 11px;
+  }
+  .fingered.piece-mode .score-jump button { width: 31px; font-size: 20px; }
+  .fingered.piece-mode .keyboard-viewport {
+    flex-basis: clamp(82px, var(--keyboard-share), min(34vh, calc(100% - 242px)));
+  }
+  .fingered.piece-mode .keyboard-controls {
+    min-height: 36px;
+    padding-block: 1px;
+    margin-top: 3px;
+  }
+  .fingered.piece-mode .keyboard-controls :is(label,input,button) { min-height: 32px; }
+  .fingered.piece-mode .key-width-control input { height: 32px; }
+  .fingered.piece-mode .white-key[data-finger]:before {
+    bottom: 2px;
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 551px) and (max-width: 640px) and (max-height: 650px) {
+  .fingered.piece-mode .hand-clef { display: none; }
+  .fingered.piece-mode .score-hands button { gap: 0; padding-inline: 7px; }
+  .fingered .score-jump select { max-width: 105px; }
+}
+@media (max-width: 359px) {
+  .fingered .score-jump select { max-width: 99px; }
+  .fingered .score-tools { gap: 3px; }
+}
+@media (min-height: 651px), (max-width: 550px) {
+  .fingered.piece-mode:not(.both-hands) .keyboard-viewport {
+    flex-basis: clamp(82px, var(--keyboard-share), calc(100% - 360px));
+  }
+}
+@media (max-width: 550px) {
+  .fingered.both-hands .keyboard-viewport {
+    flex-basis: clamp(82px, var(--keyboard-share), calc(100% - 425px));
+  }
+}

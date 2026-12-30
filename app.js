@@ -2,6 +2,7 @@ const names=['Do','Re','Mi','Fa','Sol','La','Si','Do'];
 let hand='right',group=0,position=0,locked=false,audio=null,timer=null,courseIndex=0,pieceIndex=null,freeNote=null,drawerMode='course',pieceDone={right:false,left:false},playing=false,playTimers=[],playbackOrigin=null,micStream=null,micAnalyser=null,micLoop=null,singSince=0;
 let gameMode=false,game=null,gameTick=null,gameAdvance=null,gameFeedbackTimer=null;
 const GAME_DURATION=60000,GAME_RANKING_KEY='mars-piano-note-game-v1';
+let scoreRun=null;
 const voices=new Map(),$=s=>document.querySelector(s);
 const pianoSampleNotes='C2 D2 E2 F2 G2 G#2 A2 A#2 B2 C3 D3 E3 F3 G3 A3 B3 C4 D4 E4 F4 G4 G#4 A4 A#4 B4 C#5 D5 D#5 E5 F5 F#5 G5 G#5 A5 A#5 B5 C6 C#6 D6 D#6 F6 F#6 G6 G#6 A6 A#6'.split(' ');
 const pianoBuffers=new Map();let pianoPreloadStarted=false,pianoOutput=null;
@@ -24,7 +25,11 @@ function selectYearScore(card){
  document.body.classList.add('year-score');
  render(true);enterPractice();
 }
-const groups=()=>pieceIndex!==null?(hand==='both'?bothHandGroups():MUSIC_PIECES[pieceIndex].hands[hand]):courseIndex!==null?activeLesson().groups:[[]];
+function groups(){
+ const piece=MUSIC_PIECES[pieceIndex];
+ if(!piece)return courseIndex!==null?activeLesson().groups:[[]];
+ return piece.parts?.[hand]??(hand==='both'?bothHandGroups():piece.hands[hand]);
+}
 const phrase=()=>groups()[group]||[],current=()=>phrase()[position];
 const stepOf=item=>item&&item.rest?null:typeof item==='number'?item:item.step;
 const alterOf=item=>typeof item==='number'?'':item?.alter||'';
@@ -34,9 +39,13 @@ const labelOf=item=>item?.rest?'休止':item?.pitch?item.pitch.replace('#','♯'
 const beatOf=(item,i)=>item?.beats||activeLesson()?.beats?.[i]||1;
 const meterParts=meter=>meter.split('/').map(Number);
 const measureLength=meter=>{const [count,denominator]=meterParts(meter);return count*4/denominator};
-const pieceBarLength=(piece,index)=>index===0&&piece.pickupBeats?piece.pickupBeats:measureLength(piece.meter);
-const pieceBarLabel=(piece,index)=>piece.pickupBeats&&index===0?'弱起':`第 ${index+1-(piece.pickupBeats?1:0)} 小节`;
+const pieceBarLength=(piece,index)=>index===0&&piece.pickupBeats?piece.pickupBeats:measureLength(piece.meters?.[index]||piece.meter);
+const pieceBarLabel=(piece,index)=>piece.order?`第 ${piece.order[index]} 小节`:piece.pickupBeats&&index===0?'弱起':`第 ${index+1-(piece.pickupBeats?1:0)} 小节`;
 const pieceProgressLabel=(piece,index)=>{
+ if(piece.order){
+   const n=piece.order[index];
+   return piece.order.indexOf(n)<index?'第二遍':piece.order.lastIndexOf(n)>index?'第一遍':pieceBarLabel(piece,index);
+ }
  if(piece.pickupBeats&&index===0)return '弱起';
  const offset=piece.pickupBeats?1:0;
  return `第 ${index+1-offset}/${piece.hands.right.length-offset} 小节`;
@@ -46,12 +55,19 @@ function midi(note){const match=/^([A-G])(#?)(\d)$/.exec(note);if(!match)return 
 function frequency(note){return 440*Math.pow(2,(midi(note)-69)/12)}
 function getAudio(){if(audio)return audio;audio=new(window.AudioContext||window.webkitAudioContext)();pianoOutput=audio.createDynamicsCompressor();pianoOutput.threshold.value=-13;pianoOutput.knee.value=16;pianoOutput.ratio.value=3;pianoOutput.attack.value=.003;pianoOutput.release.value=.18;pianoOutput.connect(audio.destination);return audio}
 function ensureAudio(){try{getAudio();if(audio.state!=='running')audio.resume().catch(()=>{})}catch{$('#feedback').textContent='请开启声音'}}
-function preloadPianoSamples(){if(pianoPreloadStarted)return;pianoPreloadStarted=true;let context;try{context=getAudio()}catch{return}for(const sample of pianoSampleNotes){fetch(pianoAssetUrl(`assets/piano/steinway-splendid/${encodeURIComponent(sample)}.m4a`)).then(response=>{if(!response.ok)throw Error(sample);return response.arrayBuffer()}).then(data=>context.decodeAudioData(data)).then(buffer=>pianoBuffers.set(sample,buffer)).catch(error=>console.warn('Piano sample unavailable:',sample,error))}}
+function sampleLoadOrder(){
+ const linked=MUSIC_PIECES.find(p=>p.id&&'#'+p.id===location.hash);
+ if(!linked?.parts)return pianoSampleNotes;
+ const first=linked.parts.both.flat().map(n=>n.pitch==='C5'?'B4':n.pitch);
+ return [...new Set([...first,...pianoSampleNotes])];
+}
+function preloadPianoSamples(){if(pianoPreloadStarted)return;pianoPreloadStarted=true;let context;try{context=getAudio()}catch{return}for(const sample of sampleLoadOrder()){fetch(pianoAssetUrl(`assets/piano/steinway-splendid/${encodeURIComponent(sample)}.m4a`)).then(response=>{if(!response.ok)throw Error(sample);return response.arrayBuffer()}).then(data=>context.decodeAudioData(data)).then(buffer=>pianoBuffers.set(sample,buffer)).catch(error=>console.warn('Piano sample unavailable:',sample,error))}}
 function closestPianoSample(note){let best=null,distance=Infinity;for(const sample of pianoSampleNotes){if(!pianoBuffers.has(sample))continue;const difference=Math.abs(midi(sample)-midi(note));if(difference<distance){best=sample;distance=difference}}return best}
 function stopTone(key){const v=voices.get(key);if(!v||!audio)return;v.gain.gain.cancelScheduledValues(audio.currentTime);v.gain.gain.setTargetAtTime(.0001,audio.currentTime,v.sampled ? .19 : .09);try{v.node.stop(audio.currentTime+(v.sampled ? .85 : .35))}catch{}voices.delete(key)}
 function startTone(note,key){if(!note)return;ensureAudio();if(!audio)return;stopTone(key);const anchor=closestPianoSample(note),gain=audio.createGain(),node=anchor?audio.createBufferSource():audio.createOscillator();if(anchor){node.buffer=pianoBuffers.get(anchor);node.playbackRate.value=Math.pow(2,(midi(note)-midi(anchor))/12)}else{node.type='triangle';node.frequency.value=frequency(note)}gain.gain.setValueAtTime(.0001,audio.currentTime);gain.gain.exponentialRampToValueAtTime(anchor ? .68 : .19,audio.currentTime+(anchor ? .006 : .025));node.connect(gain).connect(pianoOutput||audio.destination);node.start();voices.set(key,{node,gain,sampled:!!anchor})}
 function ping(note){startTone(note,'preview');setTimeout(()=>stopTone('preview'),500)}
 function renderPieceStaff(side=hand){
+ if(MUSIC_PIECES[pieceIndex].fingered)return drawFingeredScore(MUSIC_PIECES[pieceIndex]);
  if(side==='both'){const upper=renderPieceStaff('right'),lower=renderPieceStaff('left');$('#staff').innerHTML=upper+lower;bindPiecePreviews();return}
 
  const piece=MUSIC_PIECES[pieceIndex],measures=piece.hands[side],[count,denominator]=meterParts(piece.meter);
@@ -142,17 +158,17 @@ function renderKeyboard(){
   b.addEventListener('blur',()=>{b.classList.remove('active');stopTone('key-'+b.dataset.note)})
  })
 }
-function keyPosition(b,v){const key=b.getBoundingClientRect(),viewport=v.getBoundingClientRect();return {left:key.left-viewport.left+v.scrollLeft,right:key.right-viewport.left+v.scrollLeft,center:(key.left+key.right)/2-viewport.left+v.scrollLeft}}
+function keyPosition(b,v){const key=b.getBoundingClientRect(),origin=v.getBoundingClientRect().left+v.clientLeft-v.scrollLeft;return {left:key.left-origin,right:key.right-origin,center:(key.left+key.right)/2-origin}}
 function locate(){const target=window.PianoAdventure?.active()?window.PianoAdventure.targetPitch():gameMode?(game?.target||notes()[0]):pitchOf(current())||notes()[0],b=$(`#keyboard [data-note="${target}"]`),v=$('#keyboardViewport');if(b){const {center}=keyPosition(b,v);v.scrollTo({left:center-v.clientWidth/2,behavior:'smooth'})}}
-function revealCurrent(){const pitch=pitchOf(current()),b=pitch?$(`#keyboard [data-note="${pitch}"]`):null,v=$('#keyboardViewport');if(!b)return;const {left,right,center}=keyPosition(b,v);if(left<v.scrollLeft+12||right>v.scrollLeft+v.clientWidth-12)v.scrollTo({left:center-v.clientWidth/2,behavior:'smooth'})}
-function updateHint(){if(window.PianoAdventure?.active()){window.PianoAdventure.refreshHint();return}$('#keyboard').querySelectorAll('.target').forEach(b=>b.classList.remove('target'));$('#keyboard').querySelectorAll('[data-finger]').forEach(b=>b.removeAttribute('data-finger'));if(courseIndex!==null)notes().slice(0,5).forEach((note,i)=>{const b=$(`#keyboard [data-note="${note}"]`);if(b)b.dataset.finger=hand==='right'?i+1:5-i});if($('#hint').checked&&pitchOf(current()))$(`#keyboard [data-note="${pitchOf(current())}"]`)?.classList.add('target')}
+function revealCurrent(){const pitch=scoreRun?(scoreRun.sounding.find(n=>n.side==='right')||scoreRun.sounding[0])?.pitch:pitchOf(current()),b=pitch?$(`#keyboard [data-note="${pitch}"]`):null,v=$('#keyboardViewport');if(!b)return;const {left,right,center}=keyPosition(b,v);if(left<v.scrollLeft+12||right>v.scrollLeft+v.clientWidth-12)v.scrollTo({left:center-v.clientWidth/2,behavior:'smooth'})}
+function updateHint(){if(window.PianoAdventure?.active()){window.PianoAdventure.refreshHint();return}$('#keyboard').querySelectorAll('.target').forEach(b=>b.classList.remove('target'));$('#keyboard').querySelectorAll('[data-finger]').forEach(b=>b.removeAttribute('data-finger'));if(courseIndex!==null)notes().slice(0,5).forEach((note,i)=>{const b=$(`#keyboard [data-note="${note}"]`);if(b)b.dataset.finger=hand==='right'?i+1:5-i});if(MUSIC_PIECES[pieceIndex]?.fingered)return showFingers();if($('#hint').checked&&pitchOf(current()))$(`#keyboard [data-note="${pitchOf(current())}"]`)?.classList.add('target')}
 function render(centerFirst=false){
  if(yearScore){
    hand=yearScore.hands[group];
    $('#yearStaffVoice').disabled=playing||!!current()?.rest;
    document.querySelectorAll('[data-hand]').forEach(b=>b.classList.toggle('selected',b.dataset.hand===hand));
  }
- clearTimeout(timer);locked=false;clearKeyColors();$('#groupCelebration').hidden=true;$('#feedback').textContent='';$('#nextBtn').hidden=true;document.body.classList.toggle('free-mode',courseIndex===null&&pieceIndex===null);document.body.classList.toggle('piece-mode',pieceIndex!==null);document.body.classList.toggle('both-hands',pieceIndex!==null&&hand==='both');if(current()?.rest){$('#feedback').textContent='休止一拍 · 不按键';if(!playing&&!document.hidden)timer=setTimeout(advance,850)}$('#lessonBadge').hidden=courseIndex===null&&pieceIndex===null;if(yearScore)$('#lessonBadge').textContent=(yearScore.slot===0?'复习 · '+yearScore.title:yearScore.place)+' · '+(hand==='left'?'左手':'右手')+' · '+(group+1)+'/'+groups().length+' 句';
+ clearTimeout(timer);locked=false;clearKeyColors();$('#groupCelebration').hidden=true;$('#feedback').textContent='';$('#nextBtn').hidden=true;document.body.classList.toggle('free-mode',courseIndex===null&&pieceIndex===null);document.body.classList.toggle('piece-mode',pieceIndex!==null);document.body.classList.toggle('both-hands',pieceIndex!==null&&hand==='both');if(current()?.rest){$('#feedback').textContent=MUSIC_PIECES[pieceIndex]?.fingered?'休止 · 不按键':'休止一拍 · 不按键';if(!playing&&!document.hidden)timer=setTimeout(advance,850)}$('#lessonBadge').hidden=courseIndex===null&&pieceIndex===null;if(yearScore)$('#lessonBadge').textContent=(yearScore.slot===0?'复习 · '+yearScore.title:yearScore.place)+' · '+(hand==='left'?'左手':'右手')+' · '+(group+1)+'/'+groups().length+' 句';
  else if(courseIndex!==null)$('#lessonBadge').textContent=`${String(courseIndex+1).padStart(2,'0')} · ${COURSE_LESSONS[courseIndex].title} · ${group+1}/${groups().length} 组`;if(pieceIndex!==null)$('#lessonBadge').textContent=`${MUSIC_PIECES[pieceIndex].title} · ${hand==='both'?'双手':hand==='right'?'右手':'左手'} · ${pieceProgressLabel(MUSIC_PIECES[pieceIndex],group)}`;renderLessonIdea();renderStaff();updateHint();syncPieceControls();requestAnimationFrame(centerFirst?locate:revealCurrent);const dual=courseIndex!==null&&['降号 ♭','黑键的两个名字'].includes(COURSE_LESSONS[courseIndex].title);for(const octave of [2,3,4,5,6]){const key=$(`#keyboard [data-note="D#${octave}"] span`);if(key)key.innerHTML=dual?'D♯<br>E♭':'D♯'}}
 function renderLessonIdea(){
  const lesson=activeLesson();
@@ -181,10 +197,11 @@ function reset(){group=0;position=0;render(true)}
 function clearKeyColors(){$('#keyboard').querySelectorAll('.correct,.wrong,.preview').forEach(k=>k.classList.remove('correct','wrong','preview'))}
 function syncPieceControls(){
  const isPiece=pieceIndex!==null;
+ syncScoreTools(MUSIC_PIECES[pieceIndex]);
  document.querySelectorAll('.both-hand').forEach(b=>b.hidden=!isPiece);
  $('#singBtn').hidden=isPiece;
  $('#hearBtn').hidden=isPiece;
- $('#playBtn').setAttribute('aria-label',isPiece?'试听全曲':'自动播放');
+ $('#playBtn').setAttribute('aria-label',scoreRun?'停止试听':isPiece?'试听全曲':'自动播放');
  if(!playing)$('#playBtn').textContent=isPiece?'▶ 试听全曲':'▶ 示范';
  document.querySelectorAll('[data-hand]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hand===hand)));
 }
@@ -304,7 +321,7 @@ function openDrawer(type){
  $('#courseDrawer').classList.toggle('course-picker',type==='course');
  if(type==='course'){renderCourseList()}
  else renderPieceList();
- $('#drawerKicker').textContent=type==='course'?'从基础读谱到进阶拓展 · 每次一个小发现':'原创简易教学节选 · 选一首直接开始';
+ $('#drawerKicker').textContent=type==='course'?'从基础读谱到进阶拓展 · 每次一个小发现':'选一首开始 · 可分手试听和跟弹';
  $('#drawerTitle').textContent=type==='course'?'19 节乐理课':'曲子识谱';
  $('#courseDrawer').hidden=false;
 }
@@ -312,23 +329,31 @@ function renderCourseList(){const list=$('#lessonList');list.className='course-l
 function selectCourse(i){window.PianoAdventure?.leave();window.PianoLearning?.rememberCourse(i);if(narrationAudio){narrationAudio.pause();narrationAudio=null}stopPlayback();stopSinging();pieceIndex=null;courseIndex=i;const l=COURSE_LESSONS[i];hand=l.hand||'right';document.querySelectorAll('[data-hand]').forEach(b=>b.classList.toggle('selected',b.dataset.hand===hand));group=0;position=0;render(true);renderCourseList()}
 function renderPieceList(){
  const list=$('#lessonList');list.className='course-list piece-list';
- list.innerHTML=MUSIC_PIECES.map((p,i)=>`<button class="course-item piece-item ${pieceIndex===i?'chosen':''}" data-index="${i}" aria-label="打开 ${p.title}，${p.key} ${p.meter}"><span class="course-num">${String(i+1).padStart(2,'0')}</span><span class="course-item-copy"><b>${p.title}</b>${p.subtitle?`<small>${p.subtitle}</small>`:''}<small>${p.key} · ${p.meter} · ${p.grade}</small></span><span class="piece-start" aria-hidden="true">开始 →</span></button>`).join('');
+ const entries=MUSIC_PIECES.map((piece,i)=>({piece,i})).sort((a,b)=>(b.piece.fingered?1:0)-(a.piece.fingered?1:0));
+ list.innerHTML=entries.map(({piece:p,i})=>{
+   const meter=p.meters?[...new Set(p.meters)].join('、'):p.meter;
+   const meta=p.fingered?`${p.composer} · ${p.tempo} 拍/分 · ${p.grade}`:`${p.key} · ${meter} · ${p.grade}`;
+   const label=p.fingered?'新曲':String(i+1).padStart(2,'0');
+   return `<button class="course-item piece-item ${p.fingered?'new-score':''} ${pieceIndex===i?'chosen':''}" data-index="${i}" aria-label="打开 ${p.title}，${p.key} ${meter}"><span class="course-num">${label}</span><span class="course-item-copy"><b>${p.title}</b>${p.subtitle?`<small>${p.subtitle}</small>`:''}<small>${meta}</small></span><span class="piece-start" aria-hidden="true">开始 →</span></button>`;
+ }).join('');
+ list.scrollTop=0;
  list.querySelectorAll('button').forEach(b=>b.onclick=()=>{selectPiece(Number(b.dataset.index));enterPractice();$('#courseDrawer').hidden=true});
 }
 function selectPiece(i){
  window.PianoAdventure?.leave();
  if(narrationAudio){narrationAudio.pause();narrationAudio=null}
- stopPlayback();stopSinging();courseIndex=null;pieceIndex=i;hand='right';
+ stopPlayback();stopSinging();courseIndex=null;pieceIndex=i;hand=MUSIC_PIECES[i].defaultHand||'right';
  document.querySelectorAll('[data-hand]').forEach(b=>b.classList.toggle('selected',b.dataset.hand===hand));
  pieceDone={right:false,left:false};group=0;position=0;render(true);
 }
-function stopPlayback(){for(const id of playTimers)clearTimeout(id);playTimers=[];for(const key of [...voices.keys()])if(String(key).startsWith('demo'))stopTone(key);$('#keyboard').querySelectorAll('.demo').forEach(b=>b.classList.remove('demo'));playing=false;if(playbackOrigin){({group,position}=playbackOrigin);playbackOrigin=null;render()}$('#playBtn').textContent=pieceIndex!==null?'▶ 试听全曲':'▶ 示范'}
-function playDemo(){
+function stopPlayback(){stopScoreAudio();for(const id of playTimers)clearTimeout(id);playTimers=[];for(const key of [...voices.keys()])if(String(key).startsWith('demo'))stopTone(key);$('#keyboard').querySelectorAll('.demo').forEach(b=>b.classList.remove('demo'));playing=false;if(playbackOrigin){({group,position}=playbackOrigin);playbackOrigin=null;render()}$('#playBtn').textContent=pieceIndex!==null?'▶ 试听全曲':'▶ 示范'}
+function playDemo(singleBar=false){
  if(courseIndex===null&&pieceIndex===null||locked)return;
  stopSinging();playing=true;
- const savedGroup=group,savedPosition=position;
+ const savedGroup=group;
  playbackOrigin={group,position};
  const piece=pieceIndex!==null?MUSIC_PIECES[pieceIndex]:null;
+ if(piece?.fingered){playScoreAudio(piece,singleBar);return}
  const bars=piece?groups():[phrase()],beatMs=piece?.tempo?60000/piece.tempo:510;
  let delay=0;
  bars.forEach((bar,m)=>{
@@ -406,3 +431,254 @@ const KEYBOARD_SWIPE_DIRECTION_RATIO=1.15;
  const finish=e=>{touches.delete(e.pointerId);if(gesture?.id===e.pointerId){gesture=null;viewport.style.scrollBehavior=''}};
  for(const event of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(event,finish);
 }
+
+// Full-length scores keep the printed numbers even after a repeat.
+function scoreLocation(piece,m){
+ const n=piece.order[m];
+ const pass=piece.order.indexOf(n)<m?' · 第二遍':piece.order.lastIndexOf(n)>m?' · 第一遍':'';
+ return pieceBarLabel(piece,m)+pass;
+}
+function syncScoreTools(piece){
+ const tools=$('#scoreTools'),enabled=!!piece?.fingered;
+ document.body.classList.toggle('fingered',enabled);
+ tools.hidden=!enabled;
+ if(!enabled)return;
+ const bar=$('#barSelect'),speed=$('#scoreSpeed');
+ if(tools.dataset.piece!==piece.id){
+   tools.dataset.piece=piece.id;
+   bar.replaceChildren(...piece.order.map((n,m)=>new Option(scoreLocation(piece,m),String(m))));
+   speed.replaceChildren(new Option('原速 '+piece.tempo,String(piece.tempo)),new Option('慢练 '+piece.slowTempo,String(piece.slowTempo)));
+ }
+ bar.value=String(group);
+ $('#barPrev').disabled=group===0;
+ $('#barNext').disabled=group===piece.order.length-1;
+ $('#barDemo').disabled=!!scoreRun;
+ speed.disabled=!!scoreRun;
+ if(scoreRun)$('#playBtn').textContent='■ 停止';
+}
+function jumpToBar(m){
+ if(!MUSIC_PIECES[pieceIndex]?.fingered||m<0||m>=groups().length)return;
+ stopPlayback();
+ group=m;position=0;render(true);
+}
+$('#barPrev').onclick=()=>jumpToBar(group-1);
+$('#barNext').onclick=()=>jumpToBar(group+1);
+$('#barSelect').onchange=e=>jumpToBar(Number(e.target.value));
+$('#barDemo').onclick=()=>{if(!playing)playDemo(true)};
+
+function showFingers(){
+ $('#keyboard').querySelectorAll('.demo').forEach(key=>key.classList.remove('demo'));
+ if(!$('#hint').checked)return;
+ const events=scoreRun?scoreRun.sounding:[current()];
+ for(const event of events){
+   if(!event?.pitch)continue;
+   const key=$('#keyboard [data-note="'+event.pitch+'"]');
+   if(!key)continue;
+   key.dataset.finger=event.finger;
+   key.classList.add(scoreRun?'demo':'target');
+ }
+}
+
+// Use a shared horizontal scale for both staves. Weight short intervals so that
+// even four sixteenths fit without small noteheads or overlapping tap targets.
+function scoreColumns(piece,m,left,width){
+ const onsets=new Set([pieceBarLength(piece,m)]);
+ for(const side of ['left','right']) for(const t of noteOnsets(piece.hands[side][m]))onsets.add(t);
+ const times=[...onsets].sort((a,b)=>a-b);
+ let total=0;
+ const walk=times.map((t,i)=>{
+   if(i)total+=Math.sqrt(t-times[i-1]);
+   return total;
+ });
+ return new Map(times.map((t,i)=>[t,left+walk[i]/total*width]));
+}
+function scoreRest(x,beats){
+ if(beats>=2)return `<rect x="${x-11}" y="${beats===4?64:73}" width="22" height="7" fill="currentColor"/>`;
+ if(beats===.5)return `<path d="M${x-4} 94l9-28q-5 7-11 4" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="${x-6}" cy="69" r="4" fill="currentColor"/>`;
+ return `<path transform="translate(${x} 80)" d="M-6-24L6-8L1 0L9 11Q-10 4-2 22Q-16 5 1 5L-8-6L-1-15Z" fill="currentColor"/>`;
+}
+function scoreStems(items){
+ // Group consecutive short notes by beat. A secondary beam is a short hook
+ // when only one of the two notes is a sixteenth.
+ const parts=items.map(()=>''),beams=[];
+ for(let i=0;i<items.length;){
+   const a=items[i],short=n=>!n.rest&&n.beats<1;
+   if(a.rest||a.beats===4){i++;continue}
+   let end=i+1;
+   while(end<items.length&&short(a)&&short(items[end])&&Math.floor(items[end].time)===Math.floor(a.time))end++;
+   const notes=items.slice(i,end);
+   const dir=notes.reduce((sum,n)=>sum+n.y,0)/notes.length<=80?1:-1;
+   const xs=notes.map(n=>n.x-dir*9);
+   const by=(dir>0?Math.max:Math.min)(...notes.map(n=>n.y))+dir*38;
+   const stem=(j)=>`<path d="M${xs[j]} ${notes[j].y}V${by}" stroke="currentColor" stroke-width="2.6"/>`;
+   const beam=(x1,x2,y)=>beams.push(`<path d="M${x1} ${y}H${x2}" stroke="#4c708c" stroke-width="5" pointer-events="none"/>`);
+   notes.forEach((n,j)=>{parts[i+j]=stem(j)});
+   if(notes.length>1){
+     beam(xs[0]-1.3,xs.at(-1)+1.3,by);
+     notes.forEach((n,j)=>{
+       if(n.beats!==.25)return;
+       const y=by-dir*9;
+       if(notes[j+1]?.beats===.25)beam(xs[j],xs[j+1],y);
+       else if(notes[j-1]?.beats!==.25)beam(xs[j],xs[j]+(j===0?13:-13),y);
+     });
+   }else if(short(a)){
+     parts[i]+=`<path d="M${xs[0]} ${by}q20 ${-dir*12} 10 ${-dir*26}" stroke="currentColor" stroke-width="3.4" fill="none"/>`;
+   }
+   i=end;
+ }
+ return {parts,beams:beams.join('')};
+}
+function scoreBar(piece,m,side,base,span){
+ const right=side==='right',length=pieceBarLength(piece,m),bar=piece.hands[side][m];
+ const onsets=noteOnsets(bar),change=base>114&&piece.meters[m]!==piece.meters[m-1];
+ const gap=change?34:0;
+ const cols=scoreColumns(piece,m,base+54+gap,span-57-gap);
+ const items=bar.map((item,i)=>{
+   const step=item.rest?0:Number(item.pitch[1])*7+'CDEFGAB'.indexOf(item.pitch[0])-(right?30:18);
+   const x=item.rest&&item.beats===length?base+span/2:cols.get(onsets[i]);
+   return {...item,time:onsets[i],x,y:112-step*8};
+ });
+ const stems=scoreStems(items);
+ const notes=items.map((n,i)=>{
+   const {x,y,time,beats,pitch}=n;
+   const j=piece.parts[hand][m].findIndex(t=>t.side===side&&t.sideIndex===i);
+   const played=m<group||m===group&&(scoreRun?time<scoreRun.onset:j>=0&&j<position);
+   const active=m===group&&(scoreRun?scoreRun.onset>=time&&scoreRun.onset<time+beats:j===position);
+   const state=active?'now':played?'played':'waiting';
+   if(n.rest)return `<g class="score-rest ${state}">${scoreRest(x,beats)}</g>`;
+   let ledger='';
+   for(let ly=y<48?32:128;y<48?ly>=y:ly<=y;ly+=y<48?-16:16)ledger+=`<path d="M${x-15} ${ly}h30" stroke="#819eb5" stroke-width="2"/>`;
+   const head=`<ellipse cx="${x}" cy="${y}" rx="${beats===4?12:9.7}" ry="6.8" transform="rotate(${beats===4?0:-18} ${x} ${y})" stroke="currentColor" stroke-width="${beats>=2?3.2:2}" fill="${beats>=2?'#fffdf7':'currentColor'}"/>`;
+   const dot=[3,1.5,.75].includes(beats)?`<circle class="augmentation-dot" cx="${x+16}" cy="${y%16===0?y-6:y}" r="3" fill="currentColor"/>`:'';
+   const arc=n.tieIn?`M${x-13} ${y-9}q-13-8 -30-5`:n.tieOut?`M${x+12} ${y-7}q${(base+span-x)/2} -18 ${base+span-x-16} -7`:'';
+   const tie=arc?`<path d="${arc}" fill="none" stroke="currentColor" stroke-width="2.5"/>`:'';
+   const fy=right?-21:5;
+   const shift=n.shift?`<path d="M${x-7} ${fy+5}h14" stroke="#1263ac" stroke-width="2.5"/>`:'';
+   const finger=right||n.showFinger?`<text class="finger-number" x="${x}" y="${fy}" fill="${right?'#125da7':'#a3421c'}" font-size="${n.tieIn?18:23}">${n.tieIn?'续':n.finger}</text>`:'';
+   const key=right?`<text x="${x}" y="155" fill="currentColor" font-size="15">${pitch}</text>`:
+     n.root?`<text class="bass-root" x="${x}" y="${fy}" fill="#14675c" font-size="25">${n.root}</text>`:'';
+   const halo=active?`<circle cx="${x}" cy="${y}" r="15" fill="#ffdf85"/>`:'';
+   const lo=(x+(items[i-1]?.x??x-52))/2,hi=(x+(items[i+1]?.x??x+52))/2;
+   return `<g class="score-note ${state}" data-side="${side}" data-measure="${m}" data-index="${i}" role="button" tabindex="0" aria-label="试听${pieceBarLabel(piece,m)} ${right?'右手':n.root?'左手根音':'左手'} ${pitch} ${n.tieIn?'延音':n.finger+'指'}"><rect x="${lo}" width="${hi-lo}" y="-42" height="214" fill="transparent"/>${halo}${ledger}${stems.parts[i]}${head}${dot}${tie}${finger}${shift}${key}</g>`;
+ }).join('');
+ const tint=m===group?`<rect x="${base+3}" y="-44" width="${span-6}" height="219" rx="16" fill="#eaf5fe"/>`:'';
+ const label=`<rect x="${base+4}" y="-41" width="29" height="27" rx="7" fill="#567994"/><text x="${base+18.5}" y="-22" fill="white" font-size="15">${piece.order[m]}</text>`;
+ const lines=[48,64,80,96,112].map(y=>`<path d="M${base} ${y}h${span}" stroke="#9fb8cc" stroke-width="2"/>`).join('');
+ return tint+lines+label+(change?scoreMeter(piece,m,base+19):'')+`<path d="M${base} 48v64M${base+span} 48v64" stroke="#718da9" stroke-width="2.4"/>`+notes+stems.beams;
+}
+function scoreMeter(piece,m,x){
+ return meterParts(piece.meters[m]).map((v,i)=>`<text x="${x}" y="${74+32*i}" fill="#375c80" font-size="27">${v}</text>`).join('');
+}
+function drawFingeredScore(piece){
+ const slots=matchMedia('(max-width: 670px)').matches?1:2;
+ const start=Math.floor(group/slots)*slots,end=Math.min(start+slots,piece.order.length);
+ const span=408,width=114+(end-start)*span+6;
+ const stave=(side)=>{
+   const upper=side==='right';
+   let bars='';
+   for(let m=start;m<end;m++)bars+=scoreBar(piece,m,side,114+(m-start)*span,span);
+   const lines=[48,64,80,96,112].map(y=>`<path d="M7 ${y}h107" stroke="#9fb8cc" stroke-width="2"/>`).join('');
+   return `<svg class="score-line" viewBox="0 -48 ${width} 228" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${piece.title}，${upper?'右手':'左手'}，${pieceBarLabel(piece,start)}" text-anchor="middle" font-weight="800">${lines}<text x="39" y="${upper?108:105}" fill="#42678b" font-family="Georgia,serif" font-weight="400" font-size="86">${upper?'𝄞':'𝄢'}</text>${scoreMeter(piece,start,90)}${bars}</svg>`;
+ };
+ $('#staff').innerHTML=hand==='both'?stave('right')+stave('left'):stave(hand);
+ bindPiecePreviews();
+}
+window.addEventListener('resize',()=>{
+ if(!document.body.classList.contains('show-home')&&document.body.classList.contains('piece-mode')&&MUSIC_PIECES[pieceIndex]?.fingered){
+   renderPieceStaff();requestAnimationFrame(revealCurrent);
+ }
+});
+
+// Schedule the sound on the audio clock, independently of scrolling and SVG work.
+// Only the upcoming fraction of a second is queued, including both hands together.
+function scheduleScoreNote(run,n,at){
+ const anchor=closestPianoSample(n.pitch);
+ if(!anchor)return;
+ const source=audio.createBufferSource(),gain=audio.createGain();
+ source.buffer=pianoBuffers.get(anchor);
+ source.playbackRate.value=2**((midi(n.pitch)-midi(anchor))/12);
+ const lift=at+Math.max(.10,n.ring*run.unit-.035);
+ const level=n.dynamic*(run.levels.get(anchor)??.42);
+ gain.gain.setValueAtTime(.0001,at);
+ gain.gain.linearRampToValueAtTime(level,at+.003);
+ gain.gain.setTargetAtTime(.0001,lift,n.beats<=.25 ? .085 : .125);
+ source.connect(gain).connect(pianoOutput||audio.destination);
+ const voice={source,gain};
+ run.voices.add(voice);
+ source.onended=()=>{run.voices.delete(voice);source.disconnect();gain.disconnect()};
+ source.start(at);
+ source.stop(lift+.83);
+}
+function stopScoreAudio(){
+ if(!scoreRun)return;
+ const run=scoreRun;
+ scoreRun=null;
+ clearTimeout(run.clock);
+ for(const {source,gain} of run.voices){
+   const now=audio.currentTime;
+   gain.gain.cancelScheduledValues(now);
+   gain.gain.setTargetAtTime(0,now,.012);
+   source.stop(now+.06);
+ }
+}
+function playScoreAudio(piece,singleBar){
+ ensureAudio();
+ if(!audio){stopPlayback();return}
+ clearTimeout(timer);
+ const plan=singleBar?scorePerformance(piece,hand,group,group+1):scorePerformance(piece,hand);
+ const unit=60/Number($('#scoreSpeed').value||piece.tempo);
+ const run={unit,voices:new Set(),levels:new Map(),sounding:[],onset:-1};
+ scoreRun=run;
+ syncPieceControls();
+ const waitStart=performance.now();
+ const samples=new Set(plan.frames.flatMap(f=>f.notes.map(n=>n.pitch==='C5'?'B4':n.pitch)));
+ function begin(){
+   if(scoreRun!==run)return;
+   if(audio.state!=='running'||[...samples].some(n=>!pianoBuffers.has(n))){
+     if(performance.now()-waitStart>35000){
+       stopPlayback();$('#playBtn').textContent='刷新后再试';return;
+     }
+     $('#playBtn').textContent='■ 加载 '+Math.round([...samples].filter(n=>pianoBuffers.has(n)).length/Math.max(1,samples.size)*100)+'%';
+     run.clock=setTimeout(begin,90);return;
+   }
+   // Balance the recorded keys by attack energy, then apply the phrase dynamics.
+   for(const anchor of samples){
+     const buffer=pianoBuffers.get(anchor),pcm=buffer.getChannelData(0);
+     const size=Math.min(pcm.length,Math.round(.145*buffer.sampleRate));
+     let sum=0;
+     for(let i=0;i<size;i++)sum+=pcm[i]*pcm[i];
+     run.levels.set(anchor,Math.min(.95,.48*(.175/Math.max(.04,Math.sqrt(sum/size)))**.83));
+   }
+   const start=audio.currentTime+.06;
+   let queued=0,shown=0;
+   function tick(){
+     if(scoreRun!==run)return;
+     const elapsed=audio.currentTime-start;
+     while(queued<plan.frames.length&&plan.frames[queued].beat*unit<=elapsed+.35){
+       const frame=plan.frames[queued++];
+       for(const note of frame.notes)scheduleScoreNote(run,note,start+frame.beat*unit);
+     }
+     while(shown<plan.frames.length&&plan.frames[shown].beat*unit<=elapsed+.01){
+       const frame=plan.frames[shown++];
+       group=frame.m;position=frame.index;run.onset=frame.onset;
+       run.sounding=run.sounding.filter(n=>n.until>frame.beat);
+       for(const note of frame.notes)run.sounding.push({...note,until:frame.beat+note.held});
+       render();
+     }
+     if(elapsed>=plan.beats*unit+.12){stopPlayback();return}
+     run.clock=setTimeout(tick,26);
+   }
+   tick();
+ }
+ begin();
+}
+function openLinkedPiece(){
+ const id=location.hash.slice(1);
+ if(!id)return;
+ const i=MUSIC_PIECES.findIndex(p=>p.id===id);
+ if(i<0)return;
+ leaveGame();$('#courseDrawer').hidden=true;
+ selectPiece(i);enterPractice();
+}
+window.addEventListener('load',openLinkedPiece);
+window.addEventListener('hashchange',openLinkedPiece);
